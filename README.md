@@ -20,6 +20,7 @@ Tests : `npm test`
 
 ## Sources
 
-- Photos d'illustration : StockSnap, CC0
+- `images/cave.jpg` : StockSnap, CC0
+- Bouteilles types de `images/` : Open Food Facts, CC BY-SA, détourées sur un fond uni. Produits 3175529644909 (rouge), 3250390052814 (blanc), 3256220584401 (rosé), 3256223411223 (champagne), 3245390059499 (doux)
 - Photos en ligne : Open Food Facts, ODbL, images CC BY-SA
 - Garde des rouges marqués `[iD]` : tableau d'iDealwine ; les autres valeurs sont des ordres de grandeur

@@ -141,13 +141,9 @@ const enCave = () => etat.bouteilles.filter((b) => b.cave_id === etat.cave && b.
 const compter = (l) => l.reduce((n, b) => n + b.quantite, 0);
 const stadeDe = (b) => stade(periode(b));
 
-// Photo du vin, ou à défaut une photo d'ambiance de la même couleur (toujours la même pour un vin donné).
-const AMBIANCE = { rouge: 3, blanc: 1, rose: 1, effervescent: 1, liquoreux: 1 };
-function photoDe(b) {
-  if (etat.photos[b.photo]) return etat.photos[b.photo];
-  const c = AMBIANCE[b.couleur] ? b.couleur : 'rouge';
-  return `images/${c}-${(parseInt(b.id.slice(0, 6), 16) % AMBIANCE[c]) + 1}.jpg`;
-}
+// Photo du vin, ou à défaut une vraie bouteille du même type.
+const TYPES = ['rouge', 'blanc', 'rose', 'effervescent', 'liquoreux'];
+const photoDe = (b) => etat.photos[b.photo] || `images/${TYPES.includes(b.couleur) ? b.couleur : 'rouge'}.jpg`;
 
 function periodeTexte(p) {
   return p.de >= p.fin ? `à boire en ${p.fin}` : `à boire de ${p.de} à ${p.fin}`;
@@ -257,7 +253,7 @@ const VUES = {
         ${autres.map((m) => `<p class="membre">${esc(m.email)} <button data-action="retirer" data-v="${m.user_id}">Retirer</button></p>`).join('')}
         <div class="partage"><input id="partage" type="email" aria-label="E-mail de la personne" placeholder="Son e-mail"><button data-action="partager">Partager</button></div></section>` : ''}
       <button data-action="sortir">Se déconnecter</button>
-      <p class="aide">Photos d'illustration : StockSnap (CC0). Recherche de photos : Open Food Facts (ODbL, images CC BY-SA). Repères de garde des rouges : iDealwine.</p>`);
+      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Photo de cave : StockSnap (CC0). Repères de garde des rouges : iDealwine.</p>`);
   },
 };
 
