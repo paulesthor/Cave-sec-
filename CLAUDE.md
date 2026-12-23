@@ -13,10 +13,10 @@ PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'ai
 - Projet partagé avec l'app musicale Spoty-Lolo (`ikkhvkgcxvlpqejvvuot`). Ne toucher qu'aux objets `vin_*` : `playlists`, `partitions` et les comptes appartiennent aussi à l'autre app.
 - `supabase/schema.sql` est appliqué. Toute évolution se fait dans ce fichier, qui doit rester relançable sans danger.
 - Les réglages d'authentification sont communs aux deux apps : demander avant de les changer.
+- Confirmation par e-mail désactivée (choix assumé, vaut aussi pour Spoty-Lolo).
 - Aucun jeton ni clé secrète dans ce dépôt.
 
 ## Reste à faire
-- Confirmation par e-mail encore active : sans SMTP configuré, les nouveaux comptes risquent de ne pas recevoir le lien. Décision en attente.
-- Mise en ligne : pas encore faite. GitHub Pages demande un dépôt public avec l'offre gratuite.
+- Mise en ligne : GitHub Pages, à activer dans les réglages du dépôt (branche par défaut, dossier `/`).
 - Pas de « mot de passe oublié ».
 - Faire relire les durées de garde non marquées `[iD]` dans `garde.js`.
