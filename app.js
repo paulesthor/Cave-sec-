@@ -15,7 +15,7 @@ const sb = SUPABASE_URL && window.supabase.createClient(SUPABASE_URL, SUPABASE_C
 
 const VIDE = { user: null, cave: null, caves: [], membres: [], bouteilles: [], sorties: [], photos: {}, attente: [] };
 let etat = structuredClone(VIDE);
-let filtre = { texte: '', couleur: '' };
+let filtre = { texte: '', couleur: '', boire: '' }; // `boire` : couleur choisie dans l'onglet À boire
 let saisie = {}; // ajout : { ouvert, manuel, choix, trouve, cherche, texte }, voir completer()
 let photoForm; // photo choisie dans le formulaire : undefined = inchangée, null = retirée
 let connexion = 'entrer';
@@ -193,9 +193,14 @@ function page(onglet, titre, contenu, classe = '') {
   indicateur();
 }
 
+const puces = (action, couleurs, choix) => `<div class="puces">${[['', 'Tout'], ...couleurs].map(([v, t]) => `<button type="button" data-action="${action}" data-v="${v}" aria-pressed="${choix === v}">${t}</button>`).join('')}</div>`;
+
 const VUES = {
   boire() {
-    const l = enCave().sort((a, b) => periode(a).fin - periode(b).fin);
+    const tout = enCave().sort((a, b) => periode(a).fin - periode(b).fin);
+    const couleurs = Object.entries(COULEURS).filter(([c]) => tout.some((b) => b.couleur === c));
+    if (!couleurs.some(([c]) => c === filtre.boire)) filtre.boire = '';
+    const l = tout.filter((b) => !filtre.boire || b.couleur === filtre.boire);
     const groupe = (s, titre, aide) => {
       const g = l.filter((b) => stadeDe(b) === s);
       return g.length ? `<section><h2>${titre} <small>${compter(g)}</small></h2><p class="aide">${aide}</p>${liste(g)}</section>` : '';
@@ -206,14 +211,15 @@ const VUES = {
       + groupe('jeunesse', 'Déjà buvables', 'Agréables maintenant, meilleures dans quelques années.');
     const jeunes = l.filter((b) => stadeDe(b) === 'jeune').length;
     page('boire', 'À boire', !l.length ? accueil()
-      : `${bilan(l)}${pret || "<p class=\"rien\">Rien n'est prêt pour l'instant. Tes bouteilles vieillissent tranquillement.</p>"}
+      : `${bilan(tout)}${couleurs.length > 1 ? puces('couleur-boire', couleurs, filtre.boire) : ''}
+        ${pret || "<p class=\"rien\">Rien n'est prêt pour l'instant. Tes bouteilles vieillissent tranquillement.</p>"}
         ${jeunes ? `<p class="aide">Les vins trop jeunes sont dans <a href="#cave">Ma cave</a>.</p>` : ''}`);
   },
 
   cave() {
     if (!enCave().length) return page('cave', 'Ma cave', accueil());
     page('cave', 'Ma cave', `<input type="search" id="recherche" aria-label="Rechercher" placeholder="Rechercher un vin, un lieu, une année" value="${esc(filtre.texte)}">
-      <div class="puces">${[['', 'Tout'], ...Object.entries(COULEURS)].map(([v, t]) => `<button type="button" data-action="couleur" data-v="${v}" aria-pressed="${filtre.couleur === v}">${t}</button>`).join('')}</div>
+      ${puces('couleur', Object.entries(COULEURS), filtre.couleur)}
       <div id="resultats"></div>`);
     resultats();
   },
@@ -617,6 +623,7 @@ const ACTIONS = {
     bouton.parentNode.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === bouton));
     resultats();
   },
+  'couleur-boire'(v) { filtre.boire = v; afficher(); },
   boire() { boire(courant()); },
   rajouter() { rajouter(courant()); },
   async supprimer() {
