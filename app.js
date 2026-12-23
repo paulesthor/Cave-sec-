@@ -1,7 +1,6 @@
 import { SUPABASE_URL, SUPABASE_CLE } from './config.js';
 import { APPELLATIONS } from './appellations.js';
 import { COULEURS, STADES, normaliser, periode, stade } from './garde.js';
-import { dessin } from './bouteille.js';
 import { lire, ecrire, vider } from './stockage.js';
 import { chercher, reduire, telecharger } from './photos.js';
 
@@ -143,16 +142,20 @@ const enCave = () => etat.bouteilles.filter((b) => b.cave_id === etat.cave && b.
 const compter = (l) => l.reduce((n, b) => n + b.quantite, 0);
 const stadeDe = (b) => stade(periode(b));
 
-const flacon = (b) => (etat.photos[b.photo]
-  ? `<img class="flacon" src="${esc(etat.photos[b.photo])}" alt="">`
-  : dessin(b.couleur, b.millesime));
+// Photo du vin, ou à défaut une photo d'ambiance de la même couleur (toujours la même pour un vin donné).
+const AMBIANCE = { rouge: 3, blanc: 1, rose: 1, effervescent: 1, liquoreux: 1 };
+function photoDe(b) {
+  if (etat.photos[b.photo]) return etat.photos[b.photo];
+  const c = AMBIANCE[b.couleur] ? b.couleur : 'rouge';
+  return `images/${c}-${(parseInt(b.id.slice(0, 6), 16) % AMBIANCE[c]) + 1}.jpg`;
+}
 
 function periodeTexte(p) {
   return p.de >= p.fin ? `à boire en ${p.fin}` : `à boire de ${p.de} à ${p.fin}`;
 }
 
 const tuile = (b, badge) => `<li><a href="#vin/${esc(b.id)}">
-  <span class="pochette ${esc(b.couleur)}">${flacon(b)}${b.quantite > 1 ? `<span class="nombre" aria-label="${pluriel(b.quantite)}">×${b.quantite}</span>` : ''}</span>
+  <span class="pochette"><img src="${esc(photoDe(b))}" alt="" loading="lazy">${b.quantite > 1 ? `<span class="nombre" aria-label="${pluriel(b.quantite)}">×${b.quantite}</span>` : ''}</span>
   <strong>${esc(b.nom)}</strong><span class="sous">${b.millesime || 'Sans millésime'}${badge ? ` <span class="stade ${stadeDe(b)}">${STADES[stadeDe(b)]}</span>` : ''}</span></a></li>`;
 const liste = (l, badge) => `<ul class="grille">${l.map((b) => tuile(b, badge)).join('')}</ul>`;
 
@@ -217,10 +220,11 @@ const VUES = {
     const total = Math.max(p.fin, new Date().getFullYear()) + 1 - debut;
     const x = (an) => `${((an - debut) / total) * 100}%`;
     const info = (t, v) => (v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '');
-    page('', '', `<div class="couverture"><span class="pochette ${esc(b.couleur)}">${flacon(b)}</span>
+    page('', '', `<div class="couverture"><img src="${esc(photoDe(b))}" alt="">
         <h1>${esc(b.nom)}</h1><p class="millesime">${b.millesime || 'Sans millésime'}</p>
         <p>${esc([COULEURS[b.couleur], b.appellation].filter(Boolean).join(' · '))}</p>
         <p class="stock">${b.quantite ? pluriel(b.quantite) : 'Plus en stock'}</p></div>
+      ${etat.photos[b.photo] ? '' : `<p class="aide">Photo d'illustration. <a href="#modifier/${esc(b.id)}">Ajouter la vraie photo</a></p>`}
       <section class="garde"><h2><span class="stade ${s}">${STADES[s]}</span> ${periodeTexte(p).replace('à', 'À')}</h2>
         <div class="frise" aria-hidden="true"><i class="buvable" style="left:${x(p.de)};width:calc(${x(p.fin + 1)} - ${x(p.de)})"></i>
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
@@ -229,7 +233,7 @@ const VUES = {
         <p class="aide">${p.manuel ? 'Dates saisies à la main.' : "Estimation indicative selon l'appellation, la couleur et l'année. Tu peux la corriger avec « Modifier »."}</p></section>
       ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
       <dl>${info('En cave depuis', dateFr(b.entree))}${info('Emplacement', b.emplacement)}${info('Notes', b.notes)}</dl>
-      <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, `fiche ${esc(b.couleur)}`);
+      <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, 'fiche');
   },
 
   ajouter() { formulaire({ couleur: 'rouge', quantite: 1, entree: aujourdhui() }); },
@@ -254,11 +258,11 @@ const VUES = {
         ${autres.map((m) => `<p class="membre">${esc(m.email)} <button data-action="retirer" data-v="${m.user_id}">Retirer</button></p>`).join('')}
         <div class="partage"><input id="partage" type="email" aria-label="E-mail de la personne" placeholder="Son e-mail"><button data-action="partager">Partager</button></div></section>` : ''}
       <button data-action="sortir">Se déconnecter</button>
-      <p class="aide">Appellations : INAO (Licence Ouverte). Recherche de photos : Open Food Facts (ODbL, images CC BY-SA). Repères de garde des rouges : iDealwine.</p>`);
+      <p class="aide">Appellations : INAO (Licence Ouverte). Photos d'illustration : StockSnap (CC0). Recherche de photos : Open Food Facts (ODbL, images CC BY-SA). Repères de garde des rouges : iDealwine.</p>`);
   },
 };
 
-const accueil = () => `<div class="rien"><div class="trio">${dessin('blanc')}${dessin('rouge')}${dessin('effervescent')}</div><p>Ta cave est vide.</p><a class="bouton grand" href="#ajouter">Ajouter une première bouteille</a></div>`;
+const accueil = () => `<div class="rien"><img src="images/cave.jpg" alt=""><p>Ta cave est vide.</p><a class="bouton grand" href="#ajouter">Ajouter une première bouteille</a></div>`;
 
 function resultats() {
   const mots = normaliser(filtre.texte).split(' ').filter(Boolean);
@@ -283,9 +287,9 @@ function formulaire(b) {
     <p id="apercu" class="apercu" aria-live="polite"></p>
     <div class="deux"><label>En cave depuis<input name="entree" type="date" required max="${aujourdhui()}" value="${v('entree')}"></label>
       <label>Emplacement<input name="emplacement" value="${v('emplacement')}" placeholder="Ex. Étagère 2"></label></div>
-    <fieldset class="photo"><legend>Photo</legend><div id="photo"></div>
+    <fieldset class="photo"><legend>Photo</legend><div id="photo"></div><div id="propositions"></div>
       <div class="deux"><label class="bouton">Prendre une photo<input type="file" id="fichier" accept="image/*"></label>
-      <button type="button" data-action="chercher-photo">Chercher en ligne</button></div></fieldset>
+      <button type="button" data-action="chercher-photo">Autre recherche</button></div></fieldset>
     <details${b.boire_de || b.boire_jusqua || b.notes ? ' open' : ''}><summary>Corriger les dates, ajouter une note</summary>
       <div class="deux"><label>À boire à partir de<input name="boire_de" type="number" inputmode="numeric" min="1800" max="2300" value="${v('boire_de')}" placeholder="Année"></label>
       <label>À boire jusqu'en<input name="boire_jusqua" type="number" inputmode="numeric" min="1800" max="2300" value="${v('boire_jusqua')}" placeholder="Année"></label></div>
@@ -313,6 +317,28 @@ function apercu() {
 
 function apercuPhoto(src) {
   $('#photo').innerHTML = src ? `<img src="${esc(src)}" alt="Photo de la bouteille"><button type="button" data-action="retirer-photo">Retirer</button>` : '';
+}
+
+// Propose de vraies photos dès que le nom est saisi, sans jamais en choisir une à la place de la personne.
+async function proposer(form) {
+  const nom = form.nom.value.trim();
+  const zone = $('#propositions');
+  zone.innerHTML = '';
+  if (nom.length < 4 || !navigator.onLine || $('#photo').innerHTML) return;
+  const photos = await chercher(nom, true).catch(() => []);
+  if (!zone.isConnected || form.nom.value.trim() !== nom || $('#photo').innerHTML || !photos.length) return;
+  zone.innerHTML = `<p>C'est l'une de ces bouteilles ?</p><div class="photos">${photos.slice(0, 6).map(vignette).join('')}</div>`;
+}
+
+const vignette = (p) => `<button type="button" data-image="${esc(p.image)}"><img src="${esc(p.vignette)}" alt=""><span>${esc(p.nom)}</span></button>`;
+
+async function choisirPhoto(url) {
+  const form = $('#vin');
+  const image = await telecharger(url);
+  if ($('#vin') !== form) return;
+  photoForm = image;
+  apercuPhoto(photoForm);
+  $('#propositions').innerHTML = '';
 }
 
 async function enregistrer(form) {
@@ -398,7 +424,7 @@ function chercherPhoto() {
     zone.innerHTML = '<p>Recherche…</p>';
     try {
       const l = await chercher(form.q.value.trim());
-      zone.innerHTML = l.length ? l.map((p) => `<button type="button" data-image="${esc(p.image)}"><img src="${esc(p.vignette)}" alt=""><span>${esc(p.nom)}</span></button>`).join('')
+      zone.innerHTML = l.length ? l.map(vignette).join('')
         : '<p>Aucune photo trouvée.</p>';
     } catch { zone.innerHTML = '<p>Recherche impossible pour le moment. Vérifie la connexion.</p>'; }
   });
@@ -406,9 +432,8 @@ function chercherPhoto() {
     const url = e.target.closest('[data-image]')?.dataset.image;
     if (!url) return;
     try {
-      photoForm = await telecharger(url);
+      await choisirPhoto(url);
       d.close();
-      apercuPhoto(photoForm);
     } catch { zone.innerHTML = "<p>Cette photo n'a pas pu être téléchargée.</p>"; }
   });
 }
@@ -419,7 +444,7 @@ const GOOGLE = '<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="tru
 
 function ecranConnexion() {
   const nouveau = connexion === 'creer';
-  app.innerHTML = `<main class="connexion"><div class="trio">${dessin('blanc', 2021)}${dessin('rouge', 2015)}${dessin('effervescent', 2018)}</div><h1>Ma cave</h1>
+  app.innerHTML = `<main class="connexion"><div class="intro"><h1>Ma cave</h1><p>Tes vins, et le bon moment pour les ouvrir.</p></div>
     ${sb ? `<button class="google" data-action="google">${GOOGLE}Continuer avec Google</button><p class="ou">ou</p><form id="connexion"><label>E-mail<input name="email" type="email" required autocomplete="email"></label>
       <label>Mot de passe<input name="mdp" type="password" required minlength="6" autocomplete="${nouveau ? 'new-password' : 'current-password'}"></label>
       <button class="grand">${nouveau ? 'Créer mon compte' : 'Se connecter'}</button></form>
@@ -518,6 +543,8 @@ const ACTIONS = {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (b) ACTIONS[b.dataset.action](b.dataset.v, b);
+  const photo = e.target.closest('#propositions [data-image]');
+  if (photo) choisirPhoto(photo.dataset.image).catch(() => message("Cette photo n'a pas pu être téléchargée."));
 });
 app.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -529,9 +556,10 @@ app.addEventListener('input', (e) => {
   if (e.target.form?.id === 'vin') apercu();
 });
 app.addEventListener('change', async (e) => {
+  if (e.target.name === 'nom' && e.target.form?.id === 'vin') proposer(e.target.form);
   if (e.target.id === 'choix-cave') { etat.cave = e.target.value; await sauver(); afficher(); }
   if (e.target.id === 'fichier' && e.target.files[0]) {
-    try { photoForm = await reduire(e.target.files[0]); apercuPhoto(photoForm); } catch { message("Cette image n'a pas pu être lue."); }
+    try { photoForm = await reduire(e.target.files[0]); apercuPhoto(photoForm); $('#propositions').innerHTML = ''; } catch { message("Cette image n'a pas pu être lue."); }
   }
 });
 

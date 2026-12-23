@@ -3,7 +3,7 @@
 PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'aise avec la technique). Voir `README.md` pour les fichiers et la mise en route.
 
 ## Décisions
-- Interface en français, grands boutons, bordeaux en couleur principale, grille façon albums Spotify : photo, puis nom et année dessous.
+- Interface en français, grands boutons, bordeaux en couleur principale, grille façon albums Spotify : photo, puis nom et année dessous. De vraies photos partout, pas de bouteilles dessinées.
 - Comptes par Google ou par e-mail et mot de passe, inscription ouverte, une cave par personne, partage possible.
 - Hors ligne complet : la copie du téléphone reste affichée et les modifications partent au retour du réseau.
 - HTML/CSS/JS sans compilation ni dépendance à installer.

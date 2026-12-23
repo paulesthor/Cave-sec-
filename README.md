@@ -13,7 +13,7 @@ PWA de gestion de cave à vin : stock, date d'entrée, photos et estimation de l
 
 - `garde.js` : règles de garde par appellation et couleur, à ajuster librement
 - `app.js` : écrans et synchronisation ; `stockage.js` : copie sur le téléphone ; `photos.js` : photos
-- `bouteille.js` : dessins des vins sans photo ; `polices/` : Young Serif et Figtree (licence OFL)
+- `images/` : photos d'illustration des vins sans photo ; `polices/` : Newsreader et Figtree (licence OFL)
 - `sw.js` : fonctionnement hors ligne (ajouter tout nouveau fichier à la liste `FICHIERS`)
 
 Tests : `npm test`
@@ -21,5 +21,6 @@ Tests : `npm test`
 ## Sources
 
 - Appellations : INAO, « Aires et produits AOC/AOP et IGP », Licence Ouverte
+- Photos d'illustration : StockSnap, CC0
 - Photos en ligne : Open Food Facts, ODbL, images CC BY-SA
 - Garde des rouges marqués `[iD]` : tableau d'iDealwine ; les autres valeurs sont des ordres de grandeur

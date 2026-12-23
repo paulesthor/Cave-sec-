@@ -27,14 +27,19 @@ const json = async (url) => {
   return r.json();
 };
 
+const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 // Cherche par code-barres (8 à 14 chiffres) ou par nom.
-export async function chercher(texte) {
+// En mode strict, ne garde que les produits qui contiennent tous les mots importants du nom.
+export async function chercher(texte, strict = false) {
   const code = texte.replace(/\s/g, '');
   const produits = /^\d{8,14}$/.test(code)
     ? [(await json(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${CHAMPS}`)).product]
     : (await json(`https://search.openfoodfacts.org/search?page_size=24&q=${encodeURIComponent(texte)}`)).hits || [];
   const sur = (u) => typeof u === 'string' && u.startsWith('https://images.openfoodfacts.org/');
-  return produits.filter((p) => p && sur(p.image_front_url)).slice(0, 9).map((p) => ({
+  const mots = simple(texte).split(/[^a-z0-9]+/).filter((m) => m.length > 2 && !/^(chateau|domaine|les|des|vin|\d+)$/.test(m));
+  const colle = (p) => mots.length && mots.every((m) => simple(`${p.product_name} ${p.brands}`).includes(m));
+  return produits.filter((p) => p && sur(p.image_front_url) && (!strict || colle(p))).slice(0, 9).map((p) => ({
     nom: [p.product_name, [].concat(p.brands || []).join(', ').replace(/xx:/g, '')].filter(Boolean).join(' · '),
     vignette: sur(p.image_front_small_url) ? p.image_front_small_url : p.image_front_url,
     image: p.image_front_url,
