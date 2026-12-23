@@ -70,6 +70,7 @@ button:disabled { opacity: .5; }
 .millesime { font-size: 1.5rem; color: var(--creme); }
 .stock { font-weight: 700; }
 .garde { display: grid; gap: 14px; padding: 18px; background: var(--profond); border-radius: 10px; }
+.garde dd:last-child { margin-bottom: 0; }
 .garde h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .frise { position: relative; height: 16px; margin: 6px 0; background: var(--clair); border-radius: 8px; }
 .frise i { position: absolute; top: 0; height: 100%; border-radius: 8px; }
@@ -112,6 +113,9 @@ details > label { margin-top: 16px; }
 dialog { width: min(560px, calc(100vw - 24px)); max-height: 88dvh; padding: 22px; color: inherit; background: var(--bordeaux); border: 1px solid var(--trait); border-radius: 22px; }
 dialog::backdrop { background: rgb(25 2 9 / .7); }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.saisie { position: relative; }
+#noms { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; max-height: 290px; overflow-y: auto; overscroll-behavior: contain; background: var(--profond); border: 1px solid var(--trait); border-radius: 12px; box-shadow: 0 10px 30px rgb(30 3 11 / .5); }
+#noms button { width: 100%; justify-content: flex-start; text-align: left; border: 0; border-bottom: 1px solid var(--trait); border-radius: 0; background: none; }
 #propositions:not(:empty) { display: grid; gap: 10px; margin-bottom: 14px; }
 .photos > p { grid-column: 1 / -1; }
 .photos button { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 8px; border: 1px solid var(--trait); border-radius: 12px; font-size: .82rem; line-height: 1.25; overflow-wrap: anywhere; }

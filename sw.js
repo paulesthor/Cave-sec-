@@ -1,6 +1,6 @@
 // Sert l'app depuis le téléphone, puis la met à jour en arrière-plan pour l'ouverture suivante.
-const CACHE = 'cave-v8';
-const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'stockage.js', 'photos.js', 'garde.js',
+const CACHE = 'cave-v9';
+const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'stockage.js', 'photos.js', 'garde.js', 'accords.js',
   'polices/figtree.woff2', 'polices/newsreader.woff2',
   'images/rouge.jpg', 'images/blanc.jpg', 'images/rose.jpg',
   'images/effervescent.jpg', 'images/liquoreux.jpg', 'images/cave.jpg', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png'];

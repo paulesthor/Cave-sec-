@@ -6,6 +6,7 @@ PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'ai
 - Interface en français, grands boutons, bordeaux en couleur principale, grille façon albums Spotify : photo, puis nom et année dessous. De vraies photos partout, pas de bouteilles dessinées.
 - Comptes par Google ou par e-mail et mot de passe, inscription ouverte, une cave par personne, partage possible.
 - Le champ affiché « Nom de domaine » (facultatif) est stocké dans la colonne `appellation`. L'estimation lit d'abord l'appellation dans le nom du vin.
+- « À table » (`accords.js`) : textes écrits pour l'app. Ne jamais recopier ceux du Guide Hachette (reproduction interdite), seulement les faits et un lien.
 - Hors ligne complet : la copie du téléphone reste affichée et les modifications partent au retour du réseau.
 - HTML/CSS/JS sans compilation ni dépendance à installer.
 - Inspiré de Cellarion pour les idées seulement : son code est sous AGPL, ne rien en copier.

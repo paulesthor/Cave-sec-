@@ -1,5 +1,6 @@
 import { SUPABASE_URL, SUPABASE_CLE } from './config.js';
 import { COULEURS, STADES, normaliser, periode, stade } from './garde.js';
+import { accord, suggerer } from './accords.js';
 import { lire, ecrire, vider } from './stockage.js';
 import { chercher, reduire, telecharger } from './photos.js';
 
@@ -237,6 +238,8 @@ const VUES = {
         <p>Apogée ${p.apogeeDe === p.apogeeA ? `en ${p.apogeeA}` : `de ${p.apogeeDe} à ${p.apogeeA}`}. Le trait marque cette année.</p>
         <p class="aide">${provenance(p, b)}</p></section>
       ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
+      <button data-action="rajouter">Ajouter une bouteille</button>
+      ${aTable(b)}
       <dl>${info('En cave depuis', dateFr(b.entree))}${info('Emplacement', b.emplacement)}${info('Notes', b.notes)}</dl>
       <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, 'fiche');
   },
@@ -263,7 +266,7 @@ const VUES = {
         ${autres.map((m) => `<p class="membre">${esc(m.email)} <button data-action="retirer" data-v="${m.user_id}">Retirer</button></p>`).join('')}
         <div class="partage"><input id="partage" type="email" aria-label="E-mail de la personne" placeholder="Son e-mail"><button data-action="partager">Partager</button></div></section>` : ''}
       <button data-action="sortir">Se déconnecter</button>
-      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Photo de cave : StockSnap (CC0). Repères de garde et millésimes : Guide Hachette des vins, iDealwine, La Compagnie des Bonnes Bouteilles (2024).</p>`);
+      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Photo de cave : StockSnap (CC0). Repères de garde et millésimes : Guide Hachette des vins, iDealwine, La Compagnie des Bonnes Bouteilles (2024). Températures et cépages : Guide Hachette des vins.</p>`);
   },
 };
 
@@ -282,8 +285,8 @@ function formulaire(b) {
   const v = (c) => esc(b[c]);
   const an = new Date().getFullYear();
   page(b.id ? '' : 'ajouter', b.id ? 'Modifier' : 'Ajouter', `<form id="vin" data-id="${v('id')}" novalidate>
-    <label>Nom du vin<input name="nom" required maxlength="200" list="noms" value="${v('nom')}" autocomplete="off"></label>
-    <datalist id="noms">${[...new Set(etat.bouteilles.map((x) => x.nom))].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="saisie"><label>Nom du vin<input name="nom" required maxlength="200" value="${v('nom')}" autocomplete="off"></label>
+      <div id="noms" hidden></div></div>
     <fieldset><legend>Couleur</legend><div class="puces">${Object.entries(COULEURS).map(([c, t]) => `<label><input type="radio" name="couleur" value="${c}"${b.couleur === c ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
     <label>Nom de domaine (facultatif)<input name="appellation" list="domaines" value="${v('appellation')}" autocomplete="off"></label>
     <datalist id="domaines">${[...new Set(etat.bouteilles.map((x) => x.appellation).filter(Boolean))].map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
@@ -319,6 +322,15 @@ function apercu() {
   const b = lireFormulaire();
   const pret = (b.nom || b.appellation) && (!b.millesime || b.millesime >= 1800);
   $('#apercu').textContent = pret ? `${periode(b).manuel ? 'Tes dates' : 'Estimation'} : ${periodeTexte(periode(b))}` : "L'estimation apparaîtra ici.";
+}
+
+// Appellations et vins déjà saisis, au fil de la frappe.
+function apercuNoms() {
+  const { debut, noms } = suggerer($('#vin').nom.value, [...new Set(etat.bouteilles.map((x) => x.nom))]);
+  const zone = $('#noms');
+  zone.hidden = !noms.length;
+  zone.innerHTML = noms.map((n) => `<button type="button" data-action="nom" data-v="${esc(debut + n)}">${esc(n)}</button>`).join('');
+  zone.scrollTop = 0;
 }
 
 function apercuPhoto(src) {
@@ -386,6 +398,28 @@ function dialogue(html) {
   document.body.append(d);
   d.showModal();
   return d;
+}
+
+function aTable(b) {
+  const a = accord(b);
+  const ligne = (t, v) => (v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '');
+  return `<section class="garde"><h2>À table</h2>
+    ${a.gout ? `<p>${esc(a.gout)}.</p>` : ''}
+    <dl>${ligne('Avec', a.plats[0].toUpperCase() + a.plats.slice(1))}${ligne('Servir à', `${a.temperature} °C`)}${ligne(a.cepages.includes(',') ? 'Cépages habituels' : 'Cépage habituel', a.cepages)}</dl>
+    <p class="aide">${a.precis ? `Style habituel de l'appellation ${esc(a.nom)}.` : `Conseil général pour cette couleur${a.nom ? ` (${esc(a.nom)})` : ''}.`}${a.lien ? ` <a href="${a.lien}" target="_blank" rel="noopener">En savoir plus</a>` : ''}</p></section>`;
+}
+
+async function rajouter(b) {
+  const changerNombre = async (n) => {
+    // La synchronisation peut avoir remplacé la liste entre-temps : on relit la quantité.
+    const actuel = etat.bouteilles.find((x) => x.id === b.id);
+    if (!actuel) return;
+    const quantite = Math.min(9999, Math.max(0, actuel.quantite + n));
+    await changer({ table: 'vin_bouteilles', op: 'modif', id: b.id, donnees: { quantite } });
+    afficher();
+  };
+  await changerNombre(1);
+  message('Bouteille ajoutée.', 'Annuler', () => changerNombre(-1));
 }
 
 function boire(b) {
@@ -525,11 +559,19 @@ const ACTIONS = {
     resultats();
   },
   boire() { boire(courant()); },
+  rajouter() { rajouter(courant()); },
   async supprimer() {
     const b = courant();
     if (!confirm(`Supprimer « ${b.nom} » de la cave ? Si tu l'as bue, utilise plutôt « J'ai bu une bouteille ».`)) return;
     await changer(...(b.photo ? [{ table: 'vin_photos', op: 'suppr', id: b.photo }] : []), { table: 'vin_bouteilles', op: 'suppr', id: b.id });
     location.hash = 'cave';
+  },
+  nom(v) {
+    const form = $('#vin');
+    form.nom.value = v;
+    $('#noms').hidden = true;
+    apercu();
+    proposer(form);
   },
   'chercher-photo': chercherPhoto,
   'retirer-photo'() { photoForm = null; apercuPhoto(); },
@@ -550,6 +592,7 @@ const ACTIONS = {
 };
 
 document.addEventListener('click', (e) => {
+  if ($('#noms') && !e.target.closest('.saisie')) $('#noms').hidden = true;
   const b = e.target.closest('[data-action]');
   if (b) ACTIONS[b.dataset.action](b.dataset.v, b);
   const photo = e.target.closest('#propositions [data-image]');
@@ -563,6 +606,10 @@ app.addEventListener('submit', (e) => {
 app.addEventListener('input', (e) => {
   if (e.target.id === 'recherche') { filtre.texte = e.target.value; resultats(); }
   if (e.target.form?.id === 'vin') apercu();
+  if (e.target.name === 'nom' && e.target.form?.id === 'vin') apercuNoms();
+});
+app.addEventListener('focusin', (e) => {
+  if ($('#noms') && !e.target.closest('.saisie')) $('#noms').hidden = true;
 });
 app.addEventListener('change', async (e) => {
   if (e.target.name === 'nom' && e.target.form?.id === 'vin') proposer(e.target.form);
