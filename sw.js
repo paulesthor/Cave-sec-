@@ -1,9 +1,9 @@
 // Sert l'app depuis le téléphone, puis la met à jour en arrière-plan pour l'ouverture suivante.
-const CACHE = 'cave-v11';
+const CACHE = 'cave-v12';
 const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'stockage.js', 'photos.js', 'garde.js', 'accords.js',
-  'polices/figtree.woff2', 'polices/newsreader.woff2',
+  'polices/figtree.woff2',
   'images/rouge.jpg', 'images/blanc.jpg', 'images/rose.jpg',
-  'images/effervescent.jpg', 'images/liquoreux.jpg', 'images/cave.jpg', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png'];
+  'images/effervescent.jpg', 'images/liquoreux.jpg', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));

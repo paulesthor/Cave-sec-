@@ -4,6 +4,7 @@ PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'ai
 
 ## Décisions
 - Interface en français, grands boutons, bordeaux en couleur principale, grille façon albums Spotify : photo, puis nom et année dessous. De vraies photos partout, pas de bouteilles dessinées.
+- Style sobre voulu : aplats bordeaux, une seule police (Figtree), un seul arrondi, contenu centré (les champs de formulaire restent alignés à gauche). Pas de dégradé, d'ombre, d'étiquette colorée, de slogan ni de phrase de remplissage.
 - Comptes par Google ou par e-mail et mot de passe, inscription ouverte, une cave par personne, partage possible.
 - Le champ affiché « Nom de domaine » (facultatif) est stocké dans la colonne `appellation`. L'estimation lit d'abord l'appellation dans le nom du vin.
 - Ajout d'un vin : le nom d'abord. Couleur et domaine sont remplis d'après la cave, l'appellation ou la bouteille choisie (Open Food Facts) ; ils ne sont demandés que si rien n'est trouvé.

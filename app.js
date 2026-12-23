@@ -161,18 +161,11 @@ function periodeTexte(p) {
   return p.de >= p.fin ? `à boire en ${p.fin}` : `à boire de ${p.de} à ${p.fin}`;
 }
 
-const tuile = (b, badge) => `<li><a href="#vin/${esc(b.id)}">
-  <span class="pochette"><img src="${esc(photoDe(b))}" alt="" loading="lazy">${b.quantite > 1 ? `<span class="nombre" aria-label="${pluriel(b.quantite)}">×${b.quantite}</span>` : ''}</span>
-  <strong>${esc(b.nom)}</strong><span class="sous">${b.millesime || 'Sans millésime'}${badge ? ` <span class="stade ${stadeDe(b)}">${STADES[stadeDe(b)]}</span>` : ''}</span></a></li>`;
-const liste = (l, badge) => `<ul class="grille">${l.map((b) => tuile(b, badge)).join('')}</ul>`;
-
-// Répartition de la cave par stade, du plus jeune au plus vieux.
-function bilan(l) {
-  const parts = Object.keys(STADES).map((s) => [s, compter(l.filter((b) => stadeDe(b) === s))]).filter(([, n]) => n);
-  return `<section class="bilan"><p><strong>${compter(l)}</strong> bouteille${compter(l) > 1 ? 's' : ''} en cave</p>
-    <div class="barre" aria-hidden="true">${parts.map(([s, n]) => `<i class="${s}" style="flex:${n}"></i>`).join('')}</div>
-    <ul>${parts.map(([s, n]) => `<li><i class="${s}"></i>${STADES[s]} <b>${n}</b></li>`).join('')}</ul></section>`;
-}
+const tuile = (b, etape) => `<li><a href="#vin/${esc(b.id)}">
+  <img src="${esc(photoDe(b))}" alt="" loading="lazy" width="480" height="480">
+  <strong>${esc(b.nom)}</strong>
+  <span>${[b.millesime, b.quantite > 1 && pluriel(b.quantite)].filter(Boolean).join(', ') || 'Sans millésime'}</span>${etape ? `<span>${STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
+const liste = (l, etape) => `<ul class="grille">${l.map((b) => tuile(b, etape)).join('')}</ul>`;
 
 const ICONES = {
   boire: '<path d="M7 3h10l1 6a6 6 0 0 1-12 0zM12 15v6M8 21h8M6.5 9h11"/>',
@@ -186,10 +179,11 @@ const icone = (n) => `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">
 // Les écrans sans onglet (fiche, modification, compte) ont un bouton de retour.
 function page(onglet, titre, contenu, classe = '') {
   const lien = (h, t) => `<a href="#${h}"${onglet === h ? ' aria-current="page"' : ''}>${icone(h)}${t}</a>`;
-  app.innerHTML = `<div class="ecran ${classe}"><header>${onglet ? `<h1>${titre}</h1>` : `<button class="rond" data-action="retour" aria-label="Retour">${icone('retour')}</button>`}
-      <a class="rond" href="#compte" aria-label="Compte">${icone('compte')}</a></header>
-    <p id="attente" hidden></p><main>${onglet || classe ? '' : `<h1>${titre}</h1>`}${contenu}</main></div>
-    <nav>${lien('boire', 'À boire')}${lien('cave', 'Ma cave')}${lien('ajouter', 'Ajouter')}</nav>`;
+  document.title = titre && titre !== 'Ma cave' ? `${titre} - Ma cave` : 'Ma cave';
+  app.innerHTML = `<div class="ecran ${classe}"><header>${onglet ? '' : `<button class="rond" data-action="retour" aria-label="Retour">${icone('retour')}</button>`}
+      ${titre ? `<h1>${titre}</h1>` : ''}<a class="rond" href="#compte" aria-label="Compte">${icone('compte')}</a></header>
+    <p id="attente" hidden></p><main>${contenu}</main></div>
+    <nav aria-label="Navigation">${lien('boire', 'À boire')}${lien('cave', 'Ma cave')}${lien('ajouter', 'Ajouter')}</nav>`;
   indicateur();
 }
 
@@ -201,18 +195,16 @@ const VUES = {
     const couleurs = Object.entries(COULEURS).filter(([c]) => tout.some((b) => b.couleur === c));
     if (!couleurs.some(([c]) => c === filtre.boire)) filtre.boire = '';
     const l = tout.filter((b) => !filtre.boire || b.couleur === filtre.boire);
-    const groupe = (s, titre, aide) => {
+    const groupe = (s, titre) => {
       const g = l.filter((b) => stadeDe(b) === s);
-      return g.length ? `<section><h2>${titre} <small>${compter(g)}</small></h2><p class="aide">${aide}</p>${liste(g)}</section>` : '';
+      return g.length ? `<section><h2>${titre} <small>${compter(g)}</small></h2>${liste(g)}</section>` : '';
     };
-    const pret = groupe('fin', 'À boire vite', "L'apogée est passée, ne les attends plus.")
-      + groupe('apogee', "À l'apogée", "C'est le meilleur moment.")
-      + groupe('declin', 'En déclin', "Peut-être trop tard : à goûter sans attendre.")
-      + groupe('jeunesse', 'Déjà buvables', 'Agréables maintenant, meilleures dans quelques années.');
+    const pret = groupe('fin', 'À boire vite') + groupe('apogee', "À l'apogée")
+      + groupe('declin', 'En déclin') + groupe('jeunesse', 'Déjà buvables');
     const jeunes = l.filter((b) => stadeDe(b) === 'jeune').length;
     page('boire', 'À boire', !l.length ? accueil()
-      : `${bilan(tout)}${couleurs.length > 1 ? puces('couleur-boire', couleurs, filtre.boire) : ''}
-        ${pret || "<p class=\"rien\">Rien n'est prêt pour l'instant. Tes bouteilles vieillissent tranquillement.</p>"}
+      : `<p class="aide">${pluriel(compter(tout))} en cave</p>${couleurs.length > 1 ? puces('couleur-boire', couleurs, filtre.boire) : ''}
+        ${pret || "<p class=\"rien\">Rien n'est prêt pour l'instant.</p>"}
         ${jeunes ? `<p class="aide">Les vins trop jeunes sont dans <a href="#cave">Ma cave</a>.</p>` : ''}`);
   },
 
@@ -238,11 +230,11 @@ const VUES = {
         <p>${esc([COULEURS[b.couleur], b.appellation].filter(Boolean).join(' · '))}</p>
         <p class="stock">${b.quantite ? pluriel(b.quantite) : 'Plus en stock'}</p></div>
       ${etat.photos[b.photo] ? '' : `<p class="aide">Photo d'illustration. <a href="#modifier/${esc(b.id)}">Ajouter la vraie photo</a></p>`}
-      <section class="garde"><h2><span class="stade ${s}">${STADES[s]}</span> ${periodeTexte(p).replace('à', 'À')}</h2>
+      <section class="garde"><h2>${periodeTexte(p).replace('à', 'À')}</h2><p>${STADES[s]}</p>
         <div class="frise" aria-hidden="true"><i class="buvable" style="left:${x(p.de)};width:calc(${x(p.fin + 1)} - ${x(p.de)})"></i>
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
           <i class="ici" style="left:${x(new Date().getFullYear() + 0.5)}"></i></div>
-        <p>Apogée ${p.apogeeDe === p.apogeeA ? `en ${p.apogeeA}` : `de ${p.apogeeDe} à ${p.apogeeA}`}. Le trait marque cette année.</p>
+        <p>Apogée ${p.apogeeDe === p.apogeeA ? `en ${p.apogeeA}` : `de ${p.apogeeDe} à ${p.apogeeA}`}. Le trait blanc marque cette année.</p>
         <p class="aide">${provenance(p, b)}</p></section>
       ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
       <button data-action="rajouter">Ajouter une bouteille</button>
@@ -265,7 +257,7 @@ const VUES = {
       : `Cave de ${etat.membres.find((m) => m.cave_id === c.id && m.user_id === c.proprietaire)?.email || 'un proche'}`);
     const bues = etat.sorties.filter((s) => s.cave_id === etat.cave)
       .sort((a, b) => b.bue_le.localeCompare(a.bue_le) || String(b.cree_le).localeCompare(String(a.cree_le)));
-    page('', 'Compte', `<p>Connecté avec ${esc(etat.user.email)}</p>
+    page('', 'Compte', `<p class="aide">Connecté avec ${esc(etat.user.email)}</p>
       ${etat.caves.length > 1 ? `<label>Cave affichée<select id="choix-cave">${etat.caves.map((c) => `<option value="${c.id}"${c.id === etat.cave ? ' selected' : ''}>${esc(nomCave(c))}</option>`).join('')}</select></label>` : ''}
       <section><h2>Bouteilles bues <small>${bues.length}</small></h2>
         ${bues.length ? `<ul class="bues">${bues.map((s) => `<li><strong>${esc(s.nom)} ${s.millesime || ''}</strong><span>${dateFr(s.bue_le)}${s.note ? ` · ${s.note}/5` : ''}</span>${s.commentaire ? `<span>${esc(s.commentaire)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="aide">Aucune pour l\'instant.</p>'}</section>
@@ -273,11 +265,11 @@ const VUES = {
         ${autres.map((m) => `<p class="membre">${esc(m.email)} <button data-action="retirer" data-v="${m.user_id}">Retirer</button></p>`).join('')}
         <div class="partage"><input id="partage" type="email" aria-label="E-mail de la personne" placeholder="Son e-mail"><button data-action="partager">Partager</button></div></section>` : ''}
       <button data-action="sortir">Se déconnecter</button>
-      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Photo de cave : StockSnap (CC0). Repères de garde et millésimes : Guide Hachette des vins, iDealwine, La Compagnie des Bonnes Bouteilles (2024). Températures et cépages : Guide Hachette des vins.</p>`);
+      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Repères de garde et millésimes : Guide Hachette des vins, iDealwine, La Compagnie des Bonnes Bouteilles (2024). Températures et cépages : Guide Hachette des vins.</p>`);
   },
 };
 
-const accueil = () => `<div class="rien"><img src="images/cave.jpg" alt=""><p>Ta cave est vide.</p><a class="bouton grand" href="#ajouter">Ajouter une première bouteille</a></div>`;
+const accueil = () => `<div class="rien"><p>Ta cave est vide.</p><a class="bouton grand" href="#ajouter">Ajouter une première bouteille</a></div>`;
 
 function resultats() {
   const mots = normaliser(filtre.texte).split(' ').filter(Boolean);
@@ -331,7 +323,8 @@ function lireFormulaire() {
 function apercu() {
   const b = lireFormulaire();
   const pret = b.couleur && (b.nom || b.appellation) && (!b.millesime || b.millesime >= 1800);
-  $('#apercu').textContent = pret ? `${periode(b).manuel ? 'Tes dates' : 'Estimation'} : ${periodeTexte(periode(b))}` : "L'estimation apparaîtra ici.";
+  $('#apercu').hidden = !pret;
+  $('#apercu').textContent = pret ? `${periode(b).manuel ? 'Tes dates' : 'Estimation'} : ${periodeTexte(periode(b))}` : '';
 }
 
 // Ajout : la couleur et le domaine viennent d'abord de la bouteille choisie, de la cave ou de l'appellation.
@@ -552,7 +545,7 @@ const GOOGLE = '<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="tru
 
 function ecranConnexion() {
   const nouveau = connexion === 'creer';
-  app.innerHTML = `<main class="connexion"><div class="intro"><h1>Ma cave</h1><p>Tes vins, et le bon moment pour les ouvrir.</p></div>
+  app.innerHTML = `<main class="connexion"><div class="intro"><img src="icones/icone-192.png" alt="" width="96" height="96"><h1>Ma cave</h1></div>
     ${sb ? `<button class="google" data-action="google">${GOOGLE}Continuer avec Google</button><p class="ou">ou</p><form id="connexion"><label>E-mail<input name="email" type="email" required autocomplete="email"></label>
       <label>Mot de passe<input name="mdp" type="password" required minlength="6" autocomplete="${nouveau ? 'new-password' : 'current-password'}"></label>
       <button class="grand">${nouveau ? 'Créer mon compte' : 'Se connecter'}</button></form>
