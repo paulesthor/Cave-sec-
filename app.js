@@ -164,7 +164,7 @@ function periodeTexte(p) {
 const tuile = (b, etape) => `<li><a href="#vin/${esc(b.id)}">
   <img src="${esc(photoDe(b))}" alt="" loading="lazy" width="480" height="480">
   <strong>${esc(b.nom)}</strong>
-  <span>${[b.millesime, b.quantite > 1 && pluriel(b.quantite)].filter(Boolean).join(', ') || 'Sans millésime'}</span>${etape ? `<span>${etat.tri === 'lieu' ? esc(b.emplacement || 'Sans emplacement') : STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
+  <span>${b.millesime || 'Sans millésime'}</span><span class="nombre">${pluriel(b.quantite)}</span>${etape ? `<span>${etat.tri === 'lieu' ? esc(b.emplacement || 'Sans emplacement') : STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
 const TRIS = {
   nom: ['Nom', () => 0],
   boire: ['Date à boire', (a, b) => periode(a).fin - periode(b).fin],

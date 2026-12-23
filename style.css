@@ -44,6 +44,7 @@ button:disabled { opacity: .5; }
 .grille img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: var(--coin); }
 .grille strong { margin-top: 10px; font-weight: 700; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .grille span { color: var(--doux); font-size: .92rem; }
+.grille .nombre { color: var(--texte); font-weight: 700; }
 
 /* Fiche */
 .fiche main { text-align: center; }
