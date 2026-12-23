@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FICHES, accord, suggerer } from '../accords.js';
+import { FICHES, accord, styles, suggerer } from '../accords.js';
 
 const a = (nom, couleur, appellation = '') => accord({ nom, couleur, appellation });
 
@@ -56,4 +56,13 @@ test('suggestions pendant la saisie', () => {
   assert.deepEqual(suggerer('Condrieu').noms, []);
   assert.deepEqual(suggerer('').noms, []);
   assert.equal(suggerer('inv', ['Invitare']).noms[0], 'Invitare');
+});
+test('couleurs possibles d’une appellation', () => {
+  assert.deepEqual(styles('Condrieu 2023'), { nom: 'Condrieu', couleurs: ['blanc'] });
+  assert.deepEqual(styles('Santenay').couleurs, ['rouge', 'blanc']);
+  assert.deepEqual(styles('Santenay blanc').couleurs, ['blanc']);
+  assert.deepEqual(styles('Bordeaux').couleurs, ['rouge', 'blanc', 'rose']);
+  assert.deepEqual(styles('Champagne').couleurs, ['effervescent']);
+  assert.ok(styles('IGP Var').couleurs.includes('rouge'));
+  assert.deepEqual(styles('Cuvée du grand-père').couleurs, []);
 });

@@ -537,6 +537,17 @@ function appellation(b) {
 // Certaines appellations ont une fiche à part selon la couleur.
 const SELON = { bordeaux: { B: 'bordeaux-blanc', O: 'bordeaux-rose' }, rasteau: { R: 'rasteau-sec' } };
 
+// Appellation reconnue dans un nom et couleurs possibles, d'après les fiches.
+export function styles(nom) {
+  const cle = appellation({ nom });
+  if (!cle) return { couleurs: [] };
+  const lettres = new Set([...Object.keys(FICHES[cle]).filter((k) => k.length === 1), ...Object.keys(SELON[cle] || {})]);
+  const toutes = Object.keys(LETTRE).filter((c) => lettres.has(LETTRE[c]));
+  const couleurs = toutes.length ? toutes : ['rouge', 'blanc', 'rose'];
+  const dite = normaliser(nom).match(/ (rouge|blanc|rose)( \d{4})?$/)?.[1];
+  return { nom: FICHES[cle].nom, couleurs: couleurs.includes(dite) ? [dite] : couleurs };
+}
+
 export function accord(b) {
   const c = LETTRE[b.couleur] || 'R';
   let cle = appellation(b);

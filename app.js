@@ -1,6 +1,6 @@
 import { SUPABASE_URL, SUPABASE_CLE } from './config.js';
 import { COULEURS, STADES, normaliser, periode, stade } from './garde.js';
-import { accord, suggerer } from './accords.js';
+import { accord, styles, suggerer } from './accords.js';
 import { lire, ecrire, vider } from './stockage.js';
 import { chercher, reduire, telecharger } from './photos.js';
 
@@ -16,6 +16,7 @@ const sb = SUPABASE_URL && window.supabase.createClient(SUPABASE_URL, SUPABASE_C
 const VIDE = { user: null, cave: null, caves: [], membres: [], bouteilles: [], sorties: [], photos: {}, attente: [] };
 let etat = structuredClone(VIDE);
 let filtre = { texte: '', couleur: '' };
+let saisie = {}; // ajout : { ouvert, manuel, choix, trouve, cherche, texte }, voir completer()
 let photoForm; // photo choisie dans le formulaire : undefined = inchangée, null = retirée
 let connexion = 'entrer';
 
@@ -244,7 +245,7 @@ const VUES = {
       <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, 'fiche');
   },
 
-  ajouter() { formulaire({ couleur: 'rouge', quantite: 1, entree: aujourdhui() }); },
+  ajouter() { formulaire({ quantite: 1, entree: aujourdhui() }); },
   modifier(id) {
     const b = etat.bouteilles.find((x) => x.id === id);
     if (b) formulaire(b); else location.hash = 'cave';
@@ -282,20 +283,23 @@ function resultats() {
 
 function formulaire(b) {
   photoForm = undefined;
+  saisie = { manuel: !!b.id };
+  const propositions = '<div id="propositions"></div>';
   const v = (c) => esc(b[c]);
   const an = new Date().getFullYear();
   page(b.id ? '' : 'ajouter', b.id ? 'Modifier' : 'Ajouter', `<form id="vin" data-id="${v('id')}" novalidate>
     <div class="saisie"><label>Nom du vin<input name="nom" required maxlength="200" value="${v('nom')}" autocomplete="off"></label>
       <div id="noms" hidden></div></div>
-    <fieldset><legend>Couleur</legend><div class="puces">${Object.entries(COULEURS).map(([c, t]) => `<label><input type="radio" name="couleur" value="${c}"${b.couleur === c ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
-    <label>Nom de domaine (facultatif)<input name="appellation" list="domaines" value="${v('appellation')}" autocomplete="off"></label>
+    <p id="reconnu" class="reconnu" aria-live="polite" hidden></p>${b.id ? '' : propositions}
+    <fieldset id="couleurs"><legend>Couleur</legend><div class="puces">${Object.entries(COULEURS).map(([c, t]) => `<label><input type="radio" name="couleur" value="${c}"${b.couleur === c ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
+    <label id="domaine">Nom de domaine (facultatif)<input name="appellation" list="domaines" value="${v('appellation')}" autocomplete="off"></label>
     <datalist id="domaines">${[...new Set(etat.bouteilles.map((x) => x.appellation).filter(Boolean))].map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
     <div class="deux"><label>Année du vin<input name="millesime" type="number" inputmode="numeric" min="1800" max="${an}" value="${v('millesime')}" placeholder="Vide si absente"></label>
       <label>Nombre<input name="quantite" type="number" inputmode="numeric" min="${b.id ? 0 : 1}" max="9999" required value="${v('quantite')}"></label></div>
     <p id="apercu" class="apercu" aria-live="polite"></p>
     <div class="deux"><label>En cave depuis<input name="entree" type="date" required max="${aujourdhui()}" value="${v('entree')}"></label>
       <label>Emplacement<input name="emplacement" value="${v('emplacement')}" placeholder="Ex. Étagère 2"></label></div>
-    <fieldset class="photo"><legend>Photo</legend><div id="photo"></div><div id="propositions"></div>
+    <fieldset class="photo"><legend>Photo</legend><div id="photo"></div>${b.id ? propositions : ''}
       <div class="deux"><label class="bouton">Prendre une photo<input type="file" id="fichier" accept="image/*"></label>
       <button type="button" data-action="chercher-photo">Autre recherche</button></div></fieldset>
     <details${b.boire_de || b.boire_jusqua || b.notes ? ' open' : ''}><summary>Corriger les dates, ajouter une note</summary>
@@ -303,7 +307,7 @@ function formulaire(b) {
       <label>À boire jusqu'en<input name="boire_jusqua" type="number" inputmode="numeric" min="1800" max="2300" value="${v('boire_jusqua')}" placeholder="Année"></label></div>
       <label>Notes<textarea name="notes" rows="3">${v('notes')}</textarea></label></details>
     <button class="grand">Enregistrer</button></form>`);
-  apercu();
+  completer();
   apercuPhoto(etat.photos[b.photo]);
   proposer($('#vin')); // un vin déjà enregistré sans photo reçoit aussi des propositions
 }
@@ -320,8 +324,42 @@ function lireFormulaire() {
 
 function apercu() {
   const b = lireFormulaire();
-  const pret = (b.nom || b.appellation) && (!b.millesime || b.millesime >= 1800);
+  const pret = b.couleur && (b.nom || b.appellation) && (!b.millesime || b.millesime >= 1800);
   $('#apercu').textContent = pret ? `${periode(b).manuel ? 'Tes dates' : 'Estimation'} : ${periodeTexte(periode(b))}` : "L'estimation apparaîtra ici.";
+}
+
+// Ajout : la couleur et le domaine viennent d'abord de la bouteille choisie, de la cave ou de l'appellation.
+// On ne les demande que s'ils restent inconnus (`ouvert`) ou si la personne veut les corriger (`manuel`).
+function completer() {
+  const form = $('#vin');
+  const nom = form.nom.value.trim();
+  let couleurs = [];
+  if (!saisie.manuel) {
+    const connu = nom && etat.bouteilles.filter((x) => x.cave_id === etat.cave && normaliser(x.nom) === normaliser(nom)).at(-1);
+    const deNom = styles(nom);
+    const appellation = deNom.nom ? deNom : styles(saisie.choix?.vin || '');
+    couleurs = [saisie.choix?.couleur || connu?.couleur].filter(Boolean);
+    if (!couleurs.length) couleurs = appellation.couleurs;
+    const enLigne = couleurs.length ? null : saisie.trouve;
+    if (enLigne) couleurs = enLigne.couleurs;
+    const domaine = saisie.choix?.domaine || connu?.appellation || enLigne?.domaine || '';
+    if (couleurs.length || !saisie.ouvert) {
+      form.appellation.value = domaine;
+      const actuelle = form.couleur.value;
+      for (const x of form.couleur) x.checked = couleurs.length === 1 ? x.value === couleurs[0] : x.value === actuelle && couleurs.includes(actuelle);
+    }
+    const texte = couleurs.length ? `<span>${esc(couleurs.length === 1
+      ? [appellation.nom, COULEURS[couleurs[0]], domaine].filter(Boolean).join(' · ') : `${appellation.nom ? `${appellation.nom} : c` : 'C'}hoisis la couleur`)}</span><button type="button" data-action="manuel">Corriger</button>` : '';
+    // Réécrire à l'identique ferait perdre un appui en cours sur « Corriger ».
+    if (saisie.texte !== texte) { saisie.texte = texte; $('#reconnu').innerHTML = texte; }
+  }
+  const tout = saisie.manuel || (saisie.ouvert && !couleurs.length);
+  $('#reconnu').hidden = saisie.manuel || !couleurs.length;
+  $('#couleurs').hidden = !tout && couleurs.length < 2;
+  $('#domaine').hidden = !tout;
+  for (const x of form.couleur) x.closest('label').hidden = !tout && !couleurs.includes(x.value);
+  apercu();
+  return couleurs.length > 0;
 }
 
 // Appellations et vins déjà saisis, au fil de la frappe.
@@ -337,34 +375,55 @@ function apercuPhoto(src) {
   $('#photo').innerHTML = src ? `<img src="${esc(src)}" alt="Photo de la bouteille"><button type="button" data-action="retirer-photo">Retirer</button>` : '';
 }
 
-// Propose de vraies photos dès que le nom est saisi, sans jamais en choisir une à la place de la personne.
+// Cherche la bouteille dès que le nom est saisi, sans jamais en choisir une à la place de la personne.
 async function proposer(form) {
   const nom = form.nom.value.trim();
+  const ajout = !form.dataset.id;
   const zone = $('#propositions');
+  if (ajout && nom && saisie.cherche === nom) return;
+  saisie.cherche = nom;
   zone.innerHTML = '';
-  if (nom.length < 4 || !navigator.onLine || $('#photo').innerHTML) return;
-  zone.innerHTML = '<p>Recherche de photos…</p>';
+  const rien = () => { zone.innerHTML = ''; if (nom) { saisie.ouvert = true; completer(); } };
+  if (nom.length < 4 || !navigator.onLine || $('#photo').innerHTML) return rien();
+  const inconnu = ajout && !completer();
+  zone.innerHTML = `<p>Recherche de la bouteille…</p>${inconnu ? '<button type="button" data-action="aucune">Remplir moi-même</button>' : ''}`;
   const photos = await chercher(nom, true).catch(() => []);
-  if (!zone.isConnected || form.nom.value.trim() !== nom) return;
-  zone.innerHTML = '';
-  if ($('#photo').innerHTML || !photos.length) return;
+  // Le nom a changé ou la personne a déjà continué sans attendre.
+  if (!zone.isConnected || form.nom.value.trim() !== nom || !zone.innerHTML) return;
+  if (!photos.length) return rien();
+  if (inconnu) {
+    // Ce que toutes les bouteilles trouvées ont en commun est rempli sans rien demander.
+    const domaines = [...new Set(photos.map((p) => p.domaine).filter(Boolean))];
+    saisie.trouve = { couleurs: Object.keys(COULEURS).filter((c) => photos.some((p) => p.couleur === c)), domaine: domaines.length === 1 && !dejaDit(nom, domaines[0]) ? domaines[0] : '' };
+    saisie.ouvert = true;
+    completer();
+  }
+  if ($('#photo').innerHTML) { zone.innerHTML = ''; return; }
   zone.innerHTML = `<p>C'est l'une de ces bouteilles ?</p><div class="photos">${photos.slice(0, 6).map(vignette).join('')}</div>`;
 }
 
-const vignette = (p) => `<button type="button" data-image="${esc(p.image)}"><img src="${esc(p.vignette)}" alt=""><span>${esc(p.nom)}</span></button>`;
+const vignette = (p) => `<button type="button" data-image="${esc(p.image)}" data-couleur="${esc(p.couleur)}" data-domaine="${esc(p.domaine)}" data-vin="${esc(p.vin)}"><img src="${esc(p.vignette)}" alt=""><span>${esc(p.nom)}</span></button>`;
 
-async function choisirPhoto(url) {
+const dejaDit = (nom, domaine) => normaliser(nom).includes(normaliser(domaine)) || normaliser(domaine).includes(normaliser(nom));
+
+async function choisirPhoto({ image: url, couleur, domaine, vin }) {
   const form = $('#vin');
+  $('#propositions').innerHTML = '';
+  if (!form.dataset.id) {
+    if (!form.nom.value.trim()) form.nom.value = vin.slice(0, 200);
+    saisie = { ...saisie, ouvert: true, manuel: false, choix: { couleur, vin, domaine: dejaDit(form.nom.value, domaine) ? '' : domaine } };
+    if (!completer()) form.appellation.value ||= saisie.choix.domaine; // couleur inconnue : on la demande
+  }
   const image = await telecharger(url);
   if ($('#vin') !== form) return;
   photoForm = image;
   apercuPhoto(photoForm);
-  $('#propositions').innerHTML = '';
 }
 
 async function enregistrer(form) {
   const b = lireFormulaire();
   if (!b.nom) { form.nom.focus(); return message('Il manque le nom du vin.'); }
+  if (!b.couleur) { saisie.ouvert = true; completer(); $('#couleurs').scrollIntoView({ block: 'center' }); return message('Choisis la couleur.'); }
   const faux = [...form.elements].find((e) => e.willValidate && !e.checkValidity());
   if (faux) { faux.closest('details')?.setAttribute('open', ''); return faux.reportValidity(); }
   if (b.boire_de && b.boire_jusqua && b.boire_jusqua < b.boire_de) return message("La fin ne peut pas être avant le début.");
@@ -472,10 +531,10 @@ function chercherPhoto() {
     } catch { zone.innerHTML = '<p>Recherche impossible pour le moment. Vérifie la connexion.</p>'; }
   });
   zone.addEventListener('click', async (e) => {
-    const url = e.target.closest('[data-image]')?.dataset.image;
-    if (!url) return;
+    const choix = e.target.closest('[data-image]')?.dataset;
+    if (!choix) return;
     try {
-      await choisirPhoto(url);
+      await choisirPhoto(choix);
       d.close();
     } catch { zone.innerHTML = "<p>Cette photo n'a pas pu être téléchargée.</p>"; }
   });
@@ -570,9 +629,13 @@ const ACTIONS = {
     const form = $('#vin');
     form.nom.value = v;
     $('#noms').hidden = true;
-    apercu();
+    delete saisie.choix;
+    delete saisie.trouve;
+    completer();
     proposer(form);
   },
+  manuel() { saisie.manuel = true; completer(); },
+  aucune() { $('#propositions').innerHTML = ''; saisie.ouvert = true; completer(); },
   'chercher-photo': chercherPhoto,
   'retirer-photo'() { photoForm = null; apercuPhoto(); },
   async partager() {
@@ -596,17 +659,28 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (b) ACTIONS[b.dataset.action](b.dataset.v, b);
   const photo = e.target.closest('#propositions [data-image]');
-  if (photo) choisirPhoto(photo.dataset.image).catch(() => message("Cette photo n'a pas pu être téléchargée."));
+  if (photo) choisirPhoto(photo.dataset).catch(() => message("Cette photo n'a pas pu être téléchargée."));
 });
 app.addEventListener('submit', (e) => {
   e.preventDefault();
   if (e.target.id === 'vin') enregistrer(e.target);
   if (e.target.id === 'connexion') connecter(e.target);
 });
+let pause; // attend la fin de la frappe avant de chercher
 app.addEventListener('input', (e) => {
   if (e.target.id === 'recherche') { filtre.texte = e.target.value; resultats(); }
   if (e.target.form?.id === 'vin') apercu();
-  if (e.target.name === 'nom' && e.target.form?.id === 'vin') apercuNoms();
+  if (e.target.name === 'nom' && e.target.form?.id === 'vin') {
+    const form = e.target.form;
+    apercuNoms();
+    delete saisie.choix;
+    delete saisie.trouve;
+    completer();
+    clearTimeout(pause);
+    if (!form.dataset.id) pause = setTimeout(() => { if (form.isConnected) proposer(form); }, 900);
+  }
+  // Champs remplis à la main : ils ne sont plus modifiés automatiquement.
+  if (/^(couleur|appellation)$/.test(e.target.name) && !$('#domaine').hidden) saisie.manuel = true;
 });
 app.addEventListener('focusin', (e) => {
   if ($('#noms') && !e.target.closest('.saisie')) $('#noms').hidden = true;

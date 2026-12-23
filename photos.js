@@ -1,5 +1,5 @@
 // Photos : appareil photo du téléphone, ou base ouverte Open Food Facts (ODbL, images CC BY-SA).
-const CHAMPS = 'code,product_name,brands,image_front_url,image_front_small_url';
+const CHAMPS = 'code,product_name,brands,image_front_url,image_front_small_url,categories_tags';
 
 // Réduit une image à 480 px de haut en JPEG, soit quelques dizaines de Ko.
 export async function reduire(blob) {
@@ -46,6 +46,21 @@ const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLower
 // La base contient tous les aliments : « Condrieu » y est aussi un fromage.
 const estVin = (p) => { const c = [].concat(p?.categories || []); return !c.length || c.some((x) => /(^|[:-])(wines?|vins?|champagnes?|alcoholic)\b/i.test(x)); };
 
+// Couleur d'après les catégories du produit, vide si elles ne la donnent pas.
+const TEINTES = [['effervescent', /sparkling|champagne|cremant|petillant|mousseux|effervescent/], ['liquoreux', /sweet|liquoreux|moelleux|vins?-doux|fortified/],
+  ['rose', /rose-wine|rosee?-from|vins?-roses?/], ['rouge', /red-wine|vins?-rouges?/], ['blanc', /white-wine|vins?-blancs?/]];
+const teinte = (p) => {
+  const c = simple([...[].concat(p.categories_tags || p.categories || []), p.product_name || ''].join(' ')).replace(/\b(vins?) (rouges?|blancs?|roses?|doux)\b/g, '$1-$2').replace(/\bnon-sparkling\S*/g, '');
+  return TEINTES.find(([, re]) => re.test(c))?.[0] || '';
+};
+
+// Première marque, remise au propre (« xx:vignobles-chiriat » donne « Vignobles Chiriat »). Un cépage n'est pas un domaine.
+const marque = (p) => {
+  const m = String([].concat(p.brands || [])[0] || '').split(',')[0].replace(/^xx:/, '').trim();
+  if (/^(chardonnay|merlot|syrah|pinot.*|cabernet.*|sauvignon.*|gamay|viognier|grenache|riesling)$/i.test(m)) return '';
+  return /^[a-z0-9-]+$/.test(m) ? m.split('-').map((x) => (/^(de|du|des|d|la|le|les|et)$/.test(x) ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(' ') : m;
+};
+
 // Cherche par code-barres (8 à 14 chiffres) ou par nom.
 // En mode strict, ne garde que les produits qui contiennent tous les mots importants du nom.
 export async function chercher(texte, strict = false) {
@@ -58,6 +73,9 @@ export async function chercher(texte, strict = false) {
   const colle = (p) => mots.length && mots.every((m) => simple(`${p.product_name} ${p.brands}`).includes(m));
   const photos = produits.filter((p) => p && sur(p.image_front_url) && (!strict || colle(p))).slice(0, 18).map((p) => ({
     nom: [p.product_name, [].concat(p.brands || []).join(', ').replace(/xx:/g, '')].filter(Boolean).join(' · '),
+    vin: p.product_name || '',
+    domaine: marque(p),
+    couleur: teinte(p),
     vignette: sur(p.image_front_small_url) ? p.image_front_small_url : p.image_front_url.replace('.400.', '.200.'),
     image: p.image_front_url,
     exact: colle(p) ? 1 : 0,
