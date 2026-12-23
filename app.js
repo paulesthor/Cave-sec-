@@ -141,6 +141,16 @@ const enCave = () => etat.bouteilles.filter((b) => b.cave_id === etat.cave && b.
 const compter = (l) => l.reduce((n, b) => n + b.quantite, 0);
 const stadeDe = (b) => stade(periode(b));
 
+// D'où vient la période affichée.
+function provenance(p, b) {
+  if (p.manuel) return 'Dates saisies à la main.';
+  const base = p.source
+    ? `Source : ${p.source}, durée moyenne pour ce type de vin.`
+    : "Estimation générale, sans source précise. Mets l'appellation dans le nom du vin pour l'affiner.";
+  const annee = p.petiteAnnee ? ` Durée raccourcie : ${b.millesime} est une petite année dans cette région.` : '';
+  return `${base}${annee} Tu peux corriger les dates avec « Modifier ».`;
+}
+
 // Photo du vin, ou à défaut une vraie bouteille du même type.
 const TYPES = ['rouge', 'blanc', 'rose', 'effervescent', 'liquoreux'];
 const photoDe = (b) => etat.photos[b.photo] || `images/${TYPES.includes(b.couleur) ? b.couleur : 'rouge'}.jpg`;
@@ -225,7 +235,7 @@ const VUES = {
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
           <i class="ici" style="left:${x(new Date().getFullYear() + 0.5)}"></i></div>
         <p>Apogée ${p.apogeeDe === p.apogeeA ? `en ${p.apogeeA}` : `de ${p.apogeeDe} à ${p.apogeeA}`}. Le trait marque cette année.</p>
-        <p class="aide">${p.manuel ? 'Dates saisies à la main.' : "Estimation indicative selon le nom du vin, la couleur et l'année. Tu peux la corriger avec « Modifier »."}</p></section>
+        <p class="aide">${provenance(p, b)}</p></section>
       ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
       <dl>${info('En cave depuis', dateFr(b.entree))}${info('Emplacement', b.emplacement)}${info('Notes', b.notes)}</dl>
       <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, 'fiche');
@@ -253,7 +263,7 @@ const VUES = {
         ${autres.map((m) => `<p class="membre">${esc(m.email)} <button data-action="retirer" data-v="${m.user_id}">Retirer</button></p>`).join('')}
         <div class="partage"><input id="partage" type="email" aria-label="E-mail de la personne" placeholder="Son e-mail"><button data-action="partager">Partager</button></div></section>` : ''}
       <button data-action="sortir">Se déconnecter</button>
-      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Photo de cave : StockSnap (CC0). Repères de garde des rouges : iDealwine.</p>`);
+      <p class="aide">Photos des bouteilles : Open Food Facts (ODbL, images CC BY-SA, fond retouché). Photo de cave : StockSnap (CC0). Repères de garde et millésimes : Guide Hachette des vins, iDealwine, La Compagnie des Bonnes Bouteilles (2024).</p>`);
   },
 };
 

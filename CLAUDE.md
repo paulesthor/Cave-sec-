@@ -22,4 +22,4 @@ PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'ai
 
 ## Reste à faire
 - Pas de « mot de passe oublié ».
-- Faire relire les durées de garde non marquées `[iD]` dans `garde.js`.
+- Faire relire les règles de `garde.js` sans source (`e(...)`).
