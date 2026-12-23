@@ -292,6 +292,7 @@ function formulaire(b) {
     <button class="grand">Enregistrer</button></form>`);
   apercu();
   apercuPhoto(etat.photos[b.photo]);
+  proposer($('#vin')); // un vin déjà enregistré sans photo reçoit aussi des propositions
 }
 
 function lireFormulaire() {
@@ -320,8 +321,11 @@ async function proposer(form) {
   const zone = $('#propositions');
   zone.innerHTML = '';
   if (nom.length < 4 || !navigator.onLine || $('#photo').innerHTML) return;
+  zone.innerHTML = '<p>Recherche de photos…</p>';
   const photos = await chercher(nom, true).catch(() => []);
-  if (!zone.isConnected || form.nom.value.trim() !== nom || $('#photo').innerHTML || !photos.length) return;
+  if (!zone.isConnected || form.nom.value.trim() !== nom) return;
+  zone.innerHTML = '';
+  if ($('#photo').innerHTML || !photos.length) return;
   zone.innerHTML = `<p>C'est l'une de ces bouteilles ?</p><div class="photos">${photos.slice(0, 6).map(vignette).join('')}</div>`;
 }
 
