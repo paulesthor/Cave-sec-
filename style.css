@@ -69,12 +69,12 @@ input, select, textarea { width: 100%; min-width: 0; min-height: 54px; padding: 
 ::placeholder { color: #cfa3ad; opacity: 1; }
 input[type=date] { -webkit-appearance: none; appearance: none; }
 .deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
-.puces { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; }
-form .puces { justify-content: flex-start; }
+.puces { display: flex; border-bottom: 1px solid var(--trait); font-size: clamp(.8rem, 4.3vw, 1rem); }
 .puces label { position: relative; }
+.puces label, .puces button { flex: 1 1 auto; margin-bottom: -1px; }
 .puces input { position: absolute; inset: 0; min-height: 0; height: 100%; opacity: 0; cursor: pointer; }
-.puces span, .puces button { display: inline-flex; align-items: center; min-height: 46px; padding: 6px 13px; font-weight: 600; color: var(--texte); background: var(--clair); border: 1px solid transparent; border-radius: var(--coin); }
-.puces input:checked + span, .puces [aria-pressed=true] { color: var(--bordeaux); background: var(--creme); }
+.puces span, .puces button { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 48px; padding: 3px 4px 0; font-weight: 600; color: var(--doux); border: 0; border-bottom: 3px solid transparent; border-radius: 0; }
+.puces input:checked + span, .puces [aria-pressed=true] { color: #fff; border-color: var(--creme); }
 .puces input:focus-visible + span { outline: 3px solid var(--creme); outline-offset: 3px; }
 .apercu { font-weight: 700; text-align: center; }
 .bouton input[type=file] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
@@ -93,7 +93,7 @@ details > label { margin-top: 16px; }
 .google { gap: 12px; min-height: 58px; color: #1f1f1f; background: #fff; border-color: #fff; }
 .ou { text-align: center; color: var(--doux); }
 dialog { width: min(560px, calc(100vw - 24px)); max-height: 88dvh; padding: 22px; color: inherit; background: var(--bordeaux); border: 1px solid var(--trait); border-radius: var(--coin); }
-dialog form > p { text-align: center; } dialog .puces { justify-content: center; } dialog legend { width: 100%; text-align: center; }
+dialog form > p { text-align: center; } dialog legend { width: 100%; text-align: center; }
 dialog::backdrop { background: rgb(25 2 9 / .7); }
 .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
 .saisie { position: relative; }
