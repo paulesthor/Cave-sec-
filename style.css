@@ -109,7 +109,9 @@ details > label { margin-top: 16px; }
 .partage { display: flex; gap: 10px; margin-top: 14px; }
 .membre { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; overflow-wrap: anywhere; }
 .connexion { min-height: 100dvh; max-width: 460px; margin: auto; padding: 20px; gap: 20px; align-content: center; } .connexion > h1 { text-align: center; font-size: 2.7rem; }
-.trio { display: flex; justify-content: center; align-items: flex-end; height: 160px; }
+.google { gap: 12px; min-height: 58px; color: #1f1f1f; background: #fff; border-color: #fff; border-radius: 29px; }
+.ou { text-align: center; color: var(--doux); }
+.trio { display: flex; justify-content: center; align-items: flex-end; height: 120px; }
 .trio .dessin { height: 84%; margin: 0 -6px; } .trio .dessin:nth-child(2) { height: 100%; z-index: 1; }
 
 dialog { width: min(560px, calc(100vw - 24px)); max-height: 88dvh; padding: 22px; color: inherit; background: var(--bordeaux); border: 1px solid var(--trait); border-radius: 22px; }

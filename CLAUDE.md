@@ -4,10 +4,13 @@ PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'ai
 
 ## Décisions
 - Interface en français, grands boutons, bordeaux en couleur principale, grille façon albums Spotify : photo, puis nom et année dessous.
-- Comptes par e-mail et mot de passe, inscription ouverte, une cave par personne, partage possible.
+- Comptes par Google ou par e-mail et mot de passe, inscription ouverte, une cave par personne, partage possible.
 - Hors ligne complet : la copie du téléphone reste affichée et les modifications partent au retour du réseau.
 - HTML/CSS/JS sans compilation ni dépendance à installer.
 - Inspiré de Cellarion pour les idées seulement : son code est sous AGPL, ne rien en copier.
+
+## Mise en ligne
+- https://paulesthor.github.io/Cave-sec-/ : GitHub Pages publie la branche par défaut à chaque push. Augmenter `CACHE` dans `sw.js` à chaque version.
 
 ## Supabase
 - Projet partagé avec l'app musicale Spoty-Lolo (`ikkhvkgcxvlpqejvvuot`). Ne toucher qu'aux objets `vin_*` : `playlists`, `partitions` et les comptes appartiennent aussi à l'autre app.
@@ -17,6 +20,5 @@ PWA de cave à vin pour une famille (3 personnes environ, pas forcément à l'ai
 - Aucun jeton ni clé secrète dans ce dépôt.
 
 ## Reste à faire
-- Mise en ligne : GitHub Pages, à activer dans les réglages du dépôt (branche par défaut, dossier `/`).
 - Pas de « mot de passe oublié ».
 - Faire relire les durées de garde non marquées `[iD]` dans `garde.js`.
