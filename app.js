@@ -1,6 +1,7 @@
 import { SUPABASE_URL, SUPABASE_CLE } from './config.js';
 import { APPELLATIONS } from './appellations.js';
 import { COULEURS, STADES, normaliser, periode, stade } from './garde.js';
+import { dessin } from './bouteille.js';
 import { lire, ecrire, vider } from './stockage.js';
 import { chercher, reduire, telecharger } from './photos.js';
 
@@ -144,21 +145,40 @@ const stadeDe = (b) => stade(periode(b));
 
 const flacon = (b) => (etat.photos[b.photo]
   ? `<img class="flacon" src="${esc(etat.photos[b.photo])}" alt="">`
-  : `<svg class="flacon vide ${esc(b.couleur)}" viewBox="0 0 48 64" aria-hidden="true"><path d="M20 4h8v15c0 5 7 6 7 14v24a3 3 0 0 1-3 3H16a3 3 0 0 1-3-3V33c0-8 7-9 7-14z"/><path class="etiquette" d="M13 38h22v13H13z"/></svg>`);
+  : dessin(b.couleur, b.millesime));
 
 function periodeTexte(p) {
   return p.de >= p.fin ? `à boire en ${p.fin}` : `à boire de ${p.de} à ${p.fin}`;
 }
 
-const tuile = (b) => `<li><a href="#vin/${esc(b.id)}">
-  <span class="pochette">${flacon(b)}<span class="stade ${stadeDe(b)}">${STADES[stadeDe(b)]}</span>${b.quantite > 1 ? `<span class="nombre" aria-label="${pluriel(b.quantite)}">×${b.quantite}</span>` : ''}</span>
-  <strong>${esc(b.nom)}</strong><span>${b.millesime || 'Sans millésime'}</span></a></li>`;
-const liste = (l) => `<ul class="grille">${l.map(tuile).join('')}</ul>`;
+const tuile = (b, badge) => `<li><a href="#vin/${esc(b.id)}">
+  <span class="pochette ${esc(b.couleur)}">${flacon(b)}${b.quantite > 1 ? `<span class="nombre" aria-label="${pluriel(b.quantite)}">×${b.quantite}</span>` : ''}</span>
+  <strong>${esc(b.nom)}</strong><span class="sous">${b.millesime || 'Sans millésime'}${badge ? ` <span class="stade ${stadeDe(b)}">${STADES[stadeDe(b)]}</span>` : ''}</span></a></li>`;
+const liste = (l, badge) => `<ul class="grille">${l.map((b) => tuile(b, badge)).join('')}</ul>`;
 
-function page(onglet, titre, contenu) {
-  const lien = (h, t) => `<a href="#${h}"${onglet === h ? ' aria-current="page"' : ''}>${t}</a>`;
-  app.innerHTML = `<header><h1>${titre}</h1><a class="compte" href="#compte">Compte</a></header>
-    <p id="attente" hidden></p><main>${contenu}</main>
+// Répartition de la cave par stade, du plus jeune au plus vieux.
+function bilan(l) {
+  const parts = Object.keys(STADES).map((s) => [s, compter(l.filter((b) => stadeDe(b) === s))]).filter(([, n]) => n);
+  return `<section class="bilan"><p><strong>${compter(l)}</strong> bouteille${compter(l) > 1 ? 's' : ''} en cave</p>
+    <div class="barre" aria-hidden="true">${parts.map(([s, n]) => `<i class="${s}" style="flex:${n}"></i>`).join('')}</div>
+    <ul>${parts.map(([s, n]) => `<li><i class="${s}"></i>${STADES[s]} <b>${n}</b></li>`).join('')}</ul></section>`;
+}
+
+const ICONES = {
+  boire: '<path d="M7 3h10l1 6a6 6 0 0 1-12 0zM12 15v6M8 21h8M6.5 9h11"/>',
+  cave: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>',
+  ajouter: '<path d="M12 4v16M4 12h16"/>',
+  compte: '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-4 4-5.500 7.5-5.5s6.5 1.5 7.5 5.5"/>',
+  retour: '<path d="M15 5l-7 7 7 7"/>',
+};
+const icone = (n) => `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
+
+// Les écrans sans onglet (fiche, modification, compte) ont un bouton de retour.
+function page(onglet, titre, contenu, classe = '') {
+  const lien = (h, t) => `<a href="#${h}"${onglet === h ? ' aria-current="page"' : ''}>${icone(h)}${t}</a>`;
+  app.innerHTML = `<div class="ecran ${classe}"><header>${onglet ? `<h1>${titre}</h1>` : `<button class="rond" data-action="retour" aria-label="Retour">${icone('retour')}</button>`}
+      <a class="rond" href="#compte" aria-label="Compte">${icone('compte')}</a></header>
+    <p id="attente" hidden></p><main>${onglet || classe ? '' : `<h1>${titre}</h1>`}${contenu}</main></div>
     <nav>${lien('boire', 'À boire')}${lien('cave', 'Ma cave')}${lien('ajouter', 'Ajouter')}</nav>`;
   indicateur();
 }
@@ -176,7 +196,7 @@ const VUES = {
       + groupe('jeunesse', 'Déjà buvables', 'Agréables maintenant, meilleures dans quelques années.');
     const jeunes = l.filter((b) => stadeDe(b) === 'jeune').length;
     page('boire', 'À boire', !l.length ? accueil()
-      : `${pret || "<p class=\"rien\">Rien n'est prêt pour l'instant. Tes bouteilles vieillissent tranquillement.</p>"}
+      : `${bilan(l)}${pret || "<p class=\"rien\">Rien n'est prêt pour l'instant. Tes bouteilles vieillissent tranquillement.</p>"}
         ${jeunes ? `<p class="aide">Les vins trop jeunes sont dans <a href="#cave">Ma cave</a>.</p>` : ''}`);
   },
 
@@ -197,11 +217,11 @@ const VUES = {
     const total = Math.max(p.fin, new Date().getFullYear()) + 1 - debut;
     const x = (an) => `${((an - debut) / total) * 100}%`;
     const info = (t, v) => (v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '');
-    page('', esc(b.nom), `<div class="fiche">${flacon(b)}<div>
-        <p class="millesime">${b.millesime || 'Sans millésime'}</p>
+    page('', '', `<div class="couverture"><span class="pochette ${esc(b.couleur)}">${flacon(b)}</span>
+        <h1>${esc(b.nom)}</h1><p class="millesime">${b.millesime || 'Sans millésime'}</p>
         <p>${esc([COULEURS[b.couleur], b.appellation].filter(Boolean).join(' · '))}</p>
-        <p><strong>${b.quantite ? pluriel(b.quantite) : 'Plus en stock'}</strong></p></div></div>
-      <section class="garde"><h2><span class="stade ${s}">${STADES[s]}</span> ${periodeTexte(p)}</h2>
+        <p class="stock">${b.quantite ? pluriel(b.quantite) : 'Plus en stock'}</p></div>
+      <section class="garde"><h2><span class="stade ${s}">${STADES[s]}</span> ${periodeTexte(p).replace('à', 'À')}</h2>
         <div class="frise" aria-hidden="true"><i class="buvable" style="left:${x(p.de)};width:calc(${x(p.fin + 1)} - ${x(p.de)})"></i>
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
           <i class="ici" style="left:${x(new Date().getFullYear() + 0.5)}"></i></div>
@@ -209,7 +229,7 @@ const VUES = {
         <p class="aide">${p.manuel ? 'Dates saisies à la main.' : "Estimation indicative selon l'appellation, la couleur et l'année. Tu peux la corriger avec « Modifier »."}</p></section>
       ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
       <dl>${info('En cave depuis', dateFr(b.entree))}${info('Emplacement', b.emplacement)}${info('Notes', b.notes)}</dl>
-      <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`);
+      <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, `fiche ${esc(b.couleur)}`);
   },
 
   ajouter() { formulaire({ couleur: 'rouge', quantite: 1, entree: aujourdhui() }); },
@@ -238,14 +258,14 @@ const VUES = {
   },
 };
 
-const accueil = () => '<div class="rien"><p>Ta cave est vide.</p><a class="bouton grand" href="#ajouter">Ajouter une première bouteille</a></div>';
+const accueil = () => `<div class="rien"><div class="trio">${dessin('blanc')}${dessin('rouge')}${dessin('effervescent')}</div><p>Ta cave est vide.</p><a class="bouton grand" href="#ajouter">Ajouter une première bouteille</a></div>`;
 
 function resultats() {
   const mots = normaliser(filtre.texte).split(' ').filter(Boolean);
   const l = enCave().filter((b) => (!filtre.couleur || b.couleur === filtre.couleur)
     && mots.every((m) => normaliser(`${b.nom} ${b.appellation || ''} ${b.millesime || ''} ${b.emplacement || ''}`).includes(m)))
     .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.millesime || 0) - (b.millesime || 0));
-  $('#resultats').innerHTML = l.length ? `<p class="aide">${pluriel(compter(l))}</p>${liste(l)}` : '<p class="rien">Aucun vin ne correspond.</p>';
+  $('#resultats').innerHTML = l.length ? `<p class="aide">${pluriel(compter(l))}</p>${liste(l, true)}` : '<p class="rien">Aucun vin ne correspond.</p>';
 }
 
 function formulaire(b) {
@@ -397,7 +417,7 @@ function chercherPhoto() {
 
 function ecranConnexion() {
   const nouveau = connexion === 'creer';
-  app.innerHTML = `<main class="connexion"><img src="icones/icone-192.png" alt="" width="88" height="88"><h1>Ma cave</h1>
+  app.innerHTML = `<main class="connexion"><div class="trio">${dessin('blanc', 2021)}${dessin('rouge', 2015)}${dessin('effervescent', 2018)}</div><h1>Ma cave</h1>
     ${sb ? `<form id="connexion"><label>E-mail<input name="email" type="email" required autocomplete="email"></label>
       <label>Mot de passe<input name="mdp" type="password" required minlength="6" autocomplete="${nouveau ? 'new-password' : 'current-password'}"></label>
       <button class="grand">${nouveau ? 'Créer mon compte' : 'Se connecter'}</button></form>
@@ -453,6 +473,7 @@ async function sortir() {
 const courant = () => etat.bouteilles.find((b) => b.id === location.hash.split('/')[1]);
 
 const ACTIONS = {
+  retour() { if (aNavigue) history.back(); else location.hash = 'cave'; },
   basculer() { connexion = connexion === 'creer' ? 'entrer' : 'creer'; ecranConnexion(); },
   couleur(v, bouton) {
     filtre.couleur = v;
@@ -510,7 +531,8 @@ function afficher() {
   (Object.hasOwn(VUES, vue) ? VUES[vue] : VUES.boire)(id);
 }
 
-window.addEventListener('hashchange', () => { $('#message').hidden = true; document.querySelector('dialog[open]')?.close(); afficher(); scrollTo(0, 0); });
+let aNavigue = false;
+window.addEventListener('hashchange', () => { aNavigue = true; $('#message').hidden = true; document.querySelector('dialog[open]')?.close(); afficher(); scrollTo(0, 0); });
 window.addEventListener('online', synchroniser);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) synchroniser(); });
 
