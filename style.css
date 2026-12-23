@@ -48,12 +48,13 @@ button:disabled { opacity: .5; }
 /* Fiche */
 .fiche main { text-align: center; }
 .couverture { display: grid; justify-items: center; gap: 4px; }
-.couverture > img { width: min(100%, 320px); aspect-ratio: 1; object-fit: cover; border-radius: var(--coin); margin-bottom: 16px; }
+.couverture > img { width: min(46vw, 220px); aspect-ratio: 1; object-fit: cover; border-radius: var(--coin); margin-bottom: 10px; }
 .couverture h1 { font-size: 1.9rem; }
 .millesime { font-size: 1.3rem; }
 .stock { font-weight: 700; }
 .garde { display: grid; gap: 12px; padding-top: 24px; border-top: 1px solid var(--trait); }
-.garde h2 + p { font-weight: 600; margin-top: -8px; }
+.moment p { font-weight: 600; }
+.fiche main { gap: 20px; } .fiche .deux { align-items: stretch; } .seul { display: grid; }
 .garde dd:last-child { margin-bottom: 0; }
 .frise { position: relative; height: 10px; margin: 8px 0; background: var(--profond); }
 .frise i { position: absolute; top: 0; height: 100%; }
@@ -68,6 +69,9 @@ fieldset { border: 0; min-width: 0; } legend { padding: 0; margin-bottom: 7px; f
 input, select, textarea { width: 100%; min-width: 0; min-height: 54px; padding: 10px 14px; font: inherit; font-weight: 500; color: var(--texte); background: var(--profond); border: 1px solid var(--bord); border-radius: var(--coin); }
 ::placeholder { color: #cfa3ad; opacity: 1; }
 input[type=date] { -webkit-appearance: none; appearance: none; }
+/* Emplacements déjà utilisés, sous le champ */
+.lieux { display: flex; flex-wrap: wrap; gap: 8px; } .lieux label { flex: 1 0 100%; } .lieux button { min-height: 46px; padding: 6px 14px; font-weight: 600; overflow-wrap: anywhere; }
+.tri { display: flex; justify-content: center; align-items: center; gap: 10px; } .tri select { width: auto; min-height: 48px; }
 .deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: end; }
 .puces { display: flex; border-bottom: 1px solid var(--trait); font-size: clamp(.8rem, 4.3vw, 1rem); }
 .puces label { position: relative; }

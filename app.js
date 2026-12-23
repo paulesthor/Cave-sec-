@@ -13,7 +13,7 @@ const pluriel = (n) => `${n} bouteille${n > 1 ? 's' : ''}`;
 
 const sb = SUPABASE_URL && window.supabase.createClient(SUPABASE_URL, SUPABASE_CLE, { auth: { storageKey: 'cave-a-vin-auth' } });
 
-const VIDE = { user: null, cave: null, caves: [], membres: [], bouteilles: [], sorties: [], photos: {}, attente: [] };
+const VIDE = { user: null, cave: null, caves: [], membres: [], bouteilles: [], sorties: [], photos: {}, attente: [], tri: 'nom' };
 let etat = structuredClone(VIDE);
 let filtre = { texte: '', couleur: '', boire: '' }; // `boire` : couleur choisie dans l'onglet À boire
 let saisie = {}; // ajout : { ouvert, manuel, choix, trouve, cherche, texte }, voir completer()
@@ -164,7 +164,13 @@ function periodeTexte(p) {
 const tuile = (b, etape) => `<li><a href="#vin/${esc(b.id)}">
   <img src="${esc(photoDe(b))}" alt="" loading="lazy" width="480" height="480">
   <strong>${esc(b.nom)}</strong>
-  <span>${[b.millesime, b.quantite > 1 && pluriel(b.quantite)].filter(Boolean).join(', ') || 'Sans millésime'}</span>${etape ? `<span>${STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
+  <span>${[b.millesime, b.quantite > 1 && pluriel(b.quantite)].filter(Boolean).join(', ') || 'Sans millésime'}</span>${etape ? `<span>${etat.tri === 'lieu' ? esc(b.emplacement || 'Sans emplacement') : STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
+const TRIS = {
+  nom: ['Nom', () => 0],
+  boire: ['Date à boire', (a, b) => periode(a).fin - periode(b).fin],
+  annee: ['Année', (a, b) => (a.millesime || 9999) - (b.millesime || 9999)],
+  lieu: ['Emplacement', (a, b) => !a.emplacement - !b.emplacement || (a.emplacement || '').localeCompare(b.emplacement || '', 'fr', { numeric: true })],
+};
 const liste = (l, etape) => `<ul class="grille">${l.map((b) => tuile(b, etape)).join('')}</ul>`;
 
 const ICONES = {
@@ -212,6 +218,7 @@ const VUES = {
     if (!enCave().length) return page('cave', 'Ma cave', accueil());
     page('cave', 'Ma cave', `<input type="search" id="recherche" aria-label="Rechercher" placeholder="Rechercher un vin, un lieu, une année" value="${esc(filtre.texte)}">
       ${puces('couleur', Object.entries(COULEURS), filtre.couleur)}
+      <label class="tri">Trier par<select id="tri">${Object.entries(TRIS).map(([c, [t]]) => `<option value="${c}"${c === etat.tri ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
       <div id="resultats"></div>`);
     resultats();
   },
@@ -229,17 +236,18 @@ const VUES = {
         <h1>${esc(b.nom)}</h1><p class="millesime">${b.millesime || 'Sans millésime'}</p>
         <p>${esc([COULEURS[b.couleur], b.appellation].filter(Boolean).join(' · '))}</p>
         <p class="stock">${b.quantite ? pluriel(b.quantite) : 'Plus en stock'}</p></div>
-      ${etat.photos[b.photo] ? '' : `<p class="aide">Photo d'illustration. <a href="#modifier/${esc(b.id)}">Ajouter la vraie photo</a></p>`}
-      <section class="garde"><h2>${periodeTexte(p).replace('à', 'À')}</h2><p>${STADES[s]}</p>
+      <section class="moment"><h2>${periodeTexte(p).replace('à', 'À')}</h2><p>${STADES[s]}</p></section>
+      <div class="${b.quantite ? 'deux' : 'seul'}">${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
+        <button data-action="rajouter">Ajouter une bouteille</button></div>
+      <section class="garde"><h2>Garde</h2>
         <div class="frise" aria-hidden="true"><i class="buvable" style="left:${x(p.de)};width:calc(${x(p.fin + 1)} - ${x(p.de)})"></i>
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
           <i class="ici" style="left:${x(new Date().getFullYear() + 0.5)}"></i></div>
         <p>Apogée ${p.apogeeDe === p.apogeeA ? `en ${p.apogeeA}` : `de ${p.apogeeDe} à ${p.apogeeA}`}. Le trait blanc marque cette année.</p>
         <p class="aide">${provenance(p, b)}</p></section>
-      ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
-      <button data-action="rajouter">Ajouter une bouteille</button>
       ${aTable(b)}
       <dl>${info('En cave depuis', dateFr(b.entree))}${info('Emplacement', b.emplacement)}${info('Notes', b.notes)}</dl>
+      ${etat.photos[b.photo] ? '' : `<p class="aide">Photo d'illustration. <a href="#modifier/${esc(b.id)}">Ajouter la vraie photo</a></p>`}
       <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, 'fiche');
   },
 
@@ -275,7 +283,7 @@ function resultats() {
   const mots = normaliser(filtre.texte).split(' ').filter(Boolean);
   const l = enCave().filter((b) => (!filtre.couleur || b.couleur === filtre.couleur)
     && mots.every((m) => normaliser(`${b.nom} ${b.appellation || ''} ${b.millesime || ''} ${b.emplacement || ''}`).includes(m)))
-    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.millesime || 0) - (b.millesime || 0));
+    .sort((a, b) => TRIS[etat.tri][1](a, b) || a.nom.localeCompare(b.nom, 'fr') || (a.millesime || 0) - (b.millesime || 0));
   $('#resultats').innerHTML = l.length ? `<p class="aide">${pluriel(compter(l))}</p>${liste(l, true)}` : '<p class="rien">Aucun vin ne correspond.</p>';
 }
 
@@ -285,6 +293,9 @@ function formulaire(b) {
   const propositions = '<div id="propositions"></div>';
   const v = (c) => esc(b[c]);
   const an = new Date().getFullYear();
+  const lieux = {}; // emplacements de la cave, du plus utilisé au moins utilisé
+  for (const { cave_id, emplacement } of etat.bouteilles) if (cave_id === etat.cave && emplacement) lieux[emplacement] = (lieux[emplacement] || 0) + 1;
+  const choix = Object.keys(lieux).sort((x, y) => lieux[y] - lieux[x]).slice(0, 6);
   page(b.id ? '' : 'ajouter', b.id ? 'Modifier' : 'Ajouter', `<form id="vin" data-id="${v('id')}" novalidate>
     <div class="saisie"><label>Nom du vin<input name="nom" required maxlength="200" value="${v('nom')}" autocomplete="off"></label>
       <div id="noms" hidden></div></div>
@@ -295,8 +306,9 @@ function formulaire(b) {
     <div class="deux"><label>Année du vin<input name="millesime" type="number" inputmode="numeric" min="1800" max="${an}" value="${v('millesime')}" placeholder="Vide si absente"></label>
       <label>Nombre<input name="quantite" type="number" inputmode="numeric" min="${b.id ? 0 : 1}" max="9999" required value="${v('quantite')}"></label></div>
     <p id="apercu" class="apercu" aria-live="polite"></p>
-    <div class="deux"><label>En cave depuis<input name="entree" type="date" required max="${aujourdhui()}" value="${v('entree')}"></label>
-      <label>Emplacement<input name="emplacement" value="${v('emplacement')}" placeholder="Ex. Étagère 2"></label></div>
+    <label>En cave depuis<input name="entree" type="date" required max="${aujourdhui()}" value="${v('entree')}"></label>
+    <div class="lieux"><label>Emplacement<input name="emplacement" value="${v('emplacement')}" placeholder="Ex. Étagère 2"></label>
+      ${choix.map((l) => `<button type="button" data-action="lieu" data-v="${esc(l)}">${esc(l)}</button>`).join('')}</div>
     <fieldset class="photo"><legend>Photo</legend><div id="photo"></div>${b.id ? propositions : ''}
       <div class="deux"><label class="bouton">Prendre une photo<input type="file" id="fichier" accept="image/*"></label>
       <button type="button" data-action="chercher-photo">Autre recherche</button></div></fieldset>
@@ -442,6 +454,10 @@ async function enregistrer(form) {
     if (Object.keys(donnees).length) ops.push({ table: 'vin_bouteilles', op: 'modif', id, donnees });
   } else ops.push({ table: 'vin_bouteilles', op: 'ajout', donnees: { id, cave_id, ...b } });
   await changer(...ops);
+  if (ancien && avant === `#vin/${id}`) { // la fiche est juste derrière : on y revient, sans la mettre deux fois dans l'historique
+    addEventListener('hashchange', () => message('Modifié.'), { once: true });
+    return history.back();
+  }
   message(ancien ? 'Modifié.' : 'Ajouté à la cave.');
   history.replaceState(null, '', `#vin/${id}`);
   afficher();
@@ -634,6 +650,7 @@ const ACTIONS = {
     completer();
     proposer(form);
   },
+  lieu(v) { $('#vin').emplacement.value = v; },
   manuel() { saisie.manuel = true; completer(); },
   aucune() { $('#propositions').innerHTML = ''; saisie.ouvert = true; completer(); },
   'chercher-photo': chercherPhoto,
@@ -687,6 +704,7 @@ app.addEventListener('focusin', (e) => {
 });
 app.addEventListener('change', async (e) => {
   if (e.target.name === 'nom' && e.target.form?.id === 'vin') proposer(e.target.form);
+  if (e.target.id === 'tri') { etat.tri = e.target.value; resultats(); sauver(); }
   if (e.target.id === 'choix-cave') { etat.cave = e.target.value; await sauver(); afficher(); }
   if (e.target.id === 'fichier' && e.target.files[0]) {
     try { photoForm = await reduire(e.target.files[0]); apercuPhoto(photoForm); $('#propositions').innerHTML = ''; } catch { message("Cette image n'a pas pu être lue."); }
@@ -700,7 +718,19 @@ function afficher() {
 }
 
 let aNavigue = false;
-window.addEventListener('hashchange', () => { aNavigue = true; $('#message').hidden = true; document.querySelector('dialog[open]')?.close(); afficher(); scrollTo(0, 0); });
+let avant = ''; // écran précédent
+const places = {}; // où on en était dans chaque liste
+history.scrollRestoration = 'manual';
+window.addEventListener('hashchange', (e) => {
+  aNavigue = true;
+  avant = new URL(e.oldURL).hash;
+  places[avant || '#boire'] = scrollY;
+  $('#message').hidden = true;
+  document.querySelector('dialog[open]')?.close();
+  afficher();
+  // En quittant une fiche, on retrouve la liste là où on l'avait laissée.
+  scrollTo(0, (/^#(vin|modifier)\//.test(avant) && /^#(cave|boire)?$/.test(location.hash) && places[location.hash || '#boire']) || 0);
+});
 window.addEventListener('online', synchroniser);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) synchroniser(); });
 
