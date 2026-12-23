@@ -1,5 +1,4 @@
 import { SUPABASE_URL, SUPABASE_CLE } from './config.js';
-import { APPELLATIONS } from './appellations.js';
 import { COULEURS, STADES, normaliser, periode, stade } from './garde.js';
 import { lire, ecrire, vider } from './stockage.js';
 import { chercher, reduire, telecharger } from './photos.js';
@@ -230,7 +229,7 @@ const VUES = {
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
           <i class="ici" style="left:${x(new Date().getFullYear() + 0.5)}"></i></div>
         <p>Apogée ${p.apogeeDe === p.apogeeA ? `en ${p.apogeeA}` : `de ${p.apogeeDe} à ${p.apogeeA}`}. Le trait marque cette année.</p>
-        <p class="aide">${p.manuel ? 'Dates saisies à la main.' : "Estimation indicative selon l'appellation, la couleur et l'année. Tu peux la corriger avec « Modifier »."}</p></section>
+        <p class="aide">${p.manuel ? 'Dates saisies à la main.' : "Estimation indicative selon le nom du vin, la couleur et l'année. Tu peux la corriger avec « Modifier »."}</p></section>
       ${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
       <dl>${info('En cave depuis', dateFr(b.entree))}${info('Emplacement', b.emplacement)}${info('Notes', b.notes)}</dl>
       <div class="deux"><a class="bouton" href="#modifier/${esc(b.id)}">Modifier</a><button data-action="supprimer">Supprimer</button></div>`, 'fiche');
@@ -258,7 +257,7 @@ const VUES = {
         ${autres.map((m) => `<p class="membre">${esc(m.email)} <button data-action="retirer" data-v="${m.user_id}">Retirer</button></p>`).join('')}
         <div class="partage"><input id="partage" type="email" aria-label="E-mail de la personne" placeholder="Son e-mail"><button data-action="partager">Partager</button></div></section>` : ''}
       <button data-action="sortir">Se déconnecter</button>
-      <p class="aide">Appellations : INAO (Licence Ouverte). Photos d'illustration : StockSnap (CC0). Recherche de photos : Open Food Facts (ODbL, images CC BY-SA). Repères de garde des rouges : iDealwine.</p>`);
+      <p class="aide">Photos d'illustration : StockSnap (CC0). Recherche de photos : Open Food Facts (ODbL, images CC BY-SA). Repères de garde des rouges : iDealwine.</p>`);
   },
 };
 
@@ -280,8 +279,8 @@ function formulaire(b) {
     <label>Nom du vin<input name="nom" required maxlength="200" list="noms" value="${v('nom')}" autocomplete="off"></label>
     <datalist id="noms">${[...new Set(etat.bouteilles.map((x) => x.nom))].map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <fieldset><legend>Couleur</legend><div class="puces">${Object.entries(COULEURS).map(([c, t]) => `<label><input type="radio" name="couleur" value="${c}"${b.couleur === c ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
-    <label>Appellation<input name="appellation" list="appellations" value="${v('appellation')}" placeholder="Ex. Chinon" autocomplete="off"></label>
-    <datalist id="appellations">${APPELLATIONS.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>
+    <label>Nom de domaine (facultatif)<input name="appellation" list="domaines" value="${v('appellation')}" autocomplete="off"></label>
+    <datalist id="domaines">${[...new Set(etat.bouteilles.map((x) => x.appellation).filter(Boolean))].map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
     <div class="deux"><label>Année du vin<input name="millesime" type="number" inputmode="numeric" min="1800" max="${an}" value="${v('millesime')}" placeholder="Vide si absente"></label>
       <label>Nombre<input name="quantite" type="number" inputmode="numeric" min="${b.id ? 0 : 1}" max="9999" required value="${v('quantite')}"></label></div>
     <p id="apercu" class="apercu" aria-live="polite"></p>

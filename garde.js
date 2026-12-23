@@ -84,12 +84,11 @@ const PETITS_MILLESIMES = [
 // Renvoie les années { de, apogeeDe, apogeeA, fin, manuel }.
 export function periode(b) {
   const texte = normaliser(`${b.appellation || ''} ${b.nom || ''}`).trim() || '-';
-  const appellation = normaliser(b.appellation) || texte;
   const regles = REGLES[b.couleur] || REGLES.rouge;
-  // « Cru classé » ou « premier cru » est souvent écrit dans le nom plutôt que dans l'appellation.
-  const mention = /cru classe|premier cru/.exec(texte);
-  const cible = mention && !appellation.includes(mention[0]) ? `${appellation} ${mention[0]}` : appellation;
-  let [de, a1, a2] = regles.find(([re]) => re.test(cible))[1];
+  // L'appellation se lit dans le nom du vin (« Volnay »), sinon dans le domaine (champ « appellation »).
+  const mention = /cru classe|premier cru/.exec(texte)?.[0] || '';
+  const trouver = (t) => regles.slice(0, -1).find(([re]) => re.test(`${normaliser(t)} ${mention}`.trim()));
+  let [de, a1, a2] = (trouver(b.nom) || trouver(b.appellation) || regles.at(-1))[1];
 
   let base = b.millesime;
   if (!base) {
@@ -97,7 +96,7 @@ export function periode(b) {
     base = Number((b.entree || new Date().toISOString()).slice(0, 4));
     if (b.couleur === 'effervescent') [de, a1, a2] = [0, 0, 3];
     else { a2 = Math.max(1, a2 - a1); de = 0; a1 = 0; }
-  } else if (PETITS_MILLESIMES.some(([re, ans]) => re.test(cible) && ans.includes(base))) {
+  } else if (PETITS_MILLESIMES.some(([re, ans]) => re.test(texte) && ans.includes(base))) {
     [de, a1, a2] = [de, a1, a2].map((n) => Math.round(n * 0.75));
   }
   const p = {

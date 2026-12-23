@@ -20,7 +20,6 @@ Tests : `npm test`
 
 ## Sources
 
-- Appellations : INAO, « Aires et produits AOC/AOP et IGP », Licence Ouverte
 - Photos d'illustration : StockSnap, CC0
 - Photos en ligne : Open Food Facts, ODbL, images CC BY-SA
 - Garde des rouges marqués `[iD]` : tableau d'iDealwine ; les autres valeurs sont des ordres de grandeur

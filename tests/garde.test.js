@@ -20,6 +20,11 @@ test('mention dans le nom, appellation absente, texte libre', () => {
   assert.deepEqual(p('Bandol Domaine Z', '', 'rouge', 2018), [2023, 2029, 2043]);
   assert.deepEqual(p('', '', 'rouge', 2020), [2022, 2024, 2028]);
 });
+test('appellation dans le nom, domaine à part', () => {
+  assert.deepEqual(p('Volnay', 'Domaine Lafarge', 'rouge', 2017), [2021, 2025, 2029]);
+  assert.deepEqual(p('Volnay premier cru', 'Domaine Lafarge', 'rouge', 2017), [2022, 2027, 2037]);
+  assert.deepEqual(p('Volnay', '', 'rouge', 2017), [2021, 2025, 2029]);
+});
 test('petit millésime raccourci', () => {
   assert.deepEqual(p('X', 'Margaux', 'rouge', 2013), [2017, 2021, 2028]);
 });
