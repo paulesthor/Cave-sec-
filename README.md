@@ -1,0 +1,24 @@
+# Ma cave
+
+PWA de gestion de cave à vin : stock, date d'entrée, photos et estimation de la période à boire. Fonctionne hors ligne.
+
+## Mise en route
+
+1. **Base** : dans Supabase, *SQL Editor*, coller et exécuter `supabase/schema.sql`. Il ne crée que des objets `vin_*`.
+2. **Clés** : dans `config.js`, mettre l'URL du projet et la clé **publique** (`publishable` ou `anon`). Jamais la clé `secret` ou `service_role`.
+3. **Comptes** : si *Authentication > Sign In / Providers > Email > Confirm email* est activé, ajouter l'adresse de l'app dans *Authentication > URL Configuration > Redirect URLs*.
+4. **Hébergement** : fichiers statiques, sans compilation, à servir en HTTPS.
+
+## Fichiers
+
+- `garde.js` : règles de garde par appellation et couleur, à ajuster librement
+- `app.js` : écrans et synchronisation ; `stockage.js` : copie sur le téléphone ; `photos.js` : photos
+- `sw.js` : fonctionnement hors ligne (ajouter tout nouveau fichier à la liste `FICHIERS`)
+
+Tests : `npm test`
+
+## Sources
+
+- Appellations : INAO, « Aires et produits AOC/AOP et IGP », Licence Ouverte
+- Photos en ligne : Open Food Facts, ODbL, images CC BY-SA
+- Garde des rouges marqués `[iD]` : tableau d'iDealwine ; les autres valeurs sont des ordres de grandeur
