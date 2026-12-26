@@ -9,7 +9,7 @@ const app = $('#app');
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const aujourdhui = () => new Date().toLocaleDateString('sv');
 const dateFr = (d) => new Date(`${d}T12:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-const pluriel = (n) => `${n} bouteille${n > 1 ? 's' : ''}`;
+const pluriel = (n, magnum) => `${n} ${magnum ? 'magnum' : 'bouteille'}${n > 1 ? 's' : ''}`;
 
 const sb = SUPABASE_URL && window.supabase.createClient(SUPABASE_URL, SUPABASE_CLE, { auth: { storageKey: 'cave-a-vin-auth' } });
 
@@ -164,7 +164,7 @@ function periodeTexte(p) {
 const tuile = (b, etape) => `<li><a href="#vin/${esc(b.id)}">
   <img src="${esc(photoDe(b))}" alt="" loading="lazy" width="480" height="480">
   <strong>${esc(b.nom)}</strong>
-  <span>${b.millesime || 'Sans millésime'}</span><span class="nombre">${pluriel(b.quantite)}</span>${etape ? `<span>${etat.tri === 'lieu' ? esc(b.emplacement || 'Sans emplacement') : STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
+  <span>${b.millesime || 'Sans millésime'}</span><span class="nombre">${pluriel(b.quantite, b.magnum)}</span>${etape ? `<span>${etat.tri === 'lieu' ? esc(b.emplacement || 'Sans emplacement') : STADES[stadeDe(b)]}</span>` : ''}</a></li>`;
 const TRIS = {
   nom: ['Nom', () => 0],
   boire: ['Date à boire', (a, b) => periode(a).fin - periode(b).fin],
@@ -228,6 +228,7 @@ const VUES = {
     if (!b) { location.hash = 'cave'; return; }
     const p = periode(b);
     const s = stade(p);
+    const un = b.magnum ? 'un magnum' : 'une bouteille';
     const debut = Math.min(p.de, new Date().getFullYear(), b.millesime || p.de);
     const total = Math.max(p.fin, new Date().getFullYear()) + 1 - debut;
     const x = (an) => `${((an - debut) / total) * 100}%`;
@@ -235,10 +236,10 @@ const VUES = {
     page('', '', `<div class="couverture"><img src="${esc(photoDe(b))}" alt="">
         <h1>${esc(b.nom)}</h1><p class="millesime">${b.millesime || 'Sans millésime'}</p>
         <p>${esc([COULEURS[b.couleur], b.appellation].filter(Boolean).join(' · '))}</p>
-        <p class="stock">${b.quantite ? pluriel(b.quantite) : 'Plus en stock'}</p></div>
+        <p class="stock">${b.quantite ? pluriel(b.quantite, b.magnum) : 'Plus en stock'}</p></div>
       <section class="moment"><h2>${periodeTexte(p).replace('à', 'À')}</h2><p>${STADES[s]}</p></section>
-      <div class="${b.quantite ? 'deux' : 'seul'}">${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu une bouteille</button>' : ''}
-        <button data-action="rajouter">Ajouter une bouteille</button></div>
+      <div class="${b.quantite ? 'deux' : 'seul'}">${b.quantite ? '<button class="grand" data-action="boire">J\'ai bu ' + un + '</button>' : ''}
+        <button data-action="rajouter">Ajouter ${un}</button></div>
       <section class="garde"><h2>Garde</h2>
         <div class="frise" aria-hidden="true"><i class="buvable" style="left:${x(p.de)};width:calc(${x(p.fin + 1)} - ${x(p.de)})"></i>
           <i class="ideal" style="left:${x(p.apogeeDe)};width:calc(${x(p.apogeeA + 1)} - ${x(p.apogeeDe)})"></i>
@@ -305,6 +306,7 @@ function formulaire(b) {
     <datalist id="domaines">${[...new Set(etat.bouteilles.map((x) => x.appellation).filter(Boolean))].map((d) => `<option value="${esc(d)}">`).join('')}</datalist>
     <div class="deux"><label>Année du vin<input name="millesime" type="number" inputmode="numeric" min="1800" max="${an}" value="${v('millesime')}" placeholder="Vide si absente"></label>
       <label>Nombre<input name="quantite" type="number" inputmode="numeric" min="${b.id ? 0 : 1}" max="9999" required value="${v('quantite')}"></label></div>
+    <fieldset><legend>Format</legend><div class="puces">${[['', 'Bouteille'], ['1', 'Magnum']].map(([f, t]) => `<label><input type="radio" name="magnum" value="${f}"${!!b.magnum === !!f ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>
     <p id="apercu" class="apercu" aria-live="polite"></p>
     <label>En cave depuis<input name="entree" type="date" required max="${aujourdhui()}" value="${v('entree')}"></label>
     <div class="lieux"><label>Emplacement<input name="emplacement" value="${v('emplacement')}" placeholder="Ex. Étagère 2"></label>
@@ -327,7 +329,7 @@ function lireFormulaire() {
   const n = (x) => (x === '' || x === undefined ? null : Number(x));
   return {
     nom: f.nom.trim(), couleur: f.couleur, appellation: f.appellation.trim() || null, millesime: n(f.millesime),
-    quantite: n(f.quantite), entree: f.entree, emplacement: f.emplacement.trim() || null,
+    quantite: n(f.quantite), magnum: !!f.magnum, entree: f.entree, emplacement: f.emplacement.trim() || null,
     boire_de: n(f.boire_de), boire_jusqua: n(f.boire_jusqua), notes: f.notes.trim() || null,
   };
 }
@@ -450,7 +452,7 @@ async function enregistrer(form) {
   const id = ancien?.id || crypto.randomUUID();
   if (ancien) {
     // On n'envoie que ce qui change, pour ne pas écraser la modification d'un autre membre.
-    const donnees = Object.fromEntries(Object.entries(b).filter(([c, val]) => (ancien[c] ?? null) !== val));
+    const donnees = Object.fromEntries(Object.entries(b).filter(([c, val]) => (ancien[c] ?? (c === 'magnum' ? false : null)) !== val));
     if (Object.keys(donnees).length) ops.push({ table: 'vin_bouteilles', op: 'modif', id, donnees });
   } else ops.push({ table: 'vin_bouteilles', op: 'ajout', donnees: { id, cave_id, ...b } });
   await changer(...ops);
@@ -493,11 +495,11 @@ async function rajouter(b) {
     afficher();
   };
   await changerNombre(1);
-  message('Bouteille ajoutée.', 'Annuler', () => changerNombre(-1));
+  message(b.magnum ? 'Magnum ajouté.' : 'Bouteille ajoutée.', 'Annuler', () => changerNombre(-1));
 }
 
 function boire(b) {
-  const d = dialogue(`<form><h2>Bouteille bue</h2><p>${esc(b.nom)} ${b.millesime || ''}</p>
+  const d = dialogue(`<form><h2>${b.magnum ? 'Magnum bu' : 'Bouteille bue'}</h2><p>${esc(b.nom)} ${b.millesime || ''}</p>
     <fieldset><legend>Ta note (facultatif)</legend><div class="puces">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="note" value="${n}"><span>${n}</span></label>`).join('')}</div></fieldset>
     <label>Commentaire (facultatif)<textarea name="commentaire" rows="2"></textarea></label>
     <button class="grand">Valider</button><button type="button" data-fermer>Annuler</button></form>`);
@@ -507,11 +509,11 @@ function boire(b) {
     d.close();
     const id = crypto.randomUUID();
     await changer({ table: 'vin_sorties', op: 'ajout', donnees: {
-      id, cave_id: b.cave_id, bouteille_id: b.id, nom: b.nom, millesime: b.millesime ?? null, bue_le: aujourdhui(),
+      id, cave_id: b.cave_id, bouteille_id: b.id, nom: b.magnum ? `${b.nom} (magnum)` : b.nom, millesime: b.millesime ?? null, bue_le: aujourdhui(),
       note: Number(f.get('note')) || null, commentaire: f.get('commentaire').trim() || null, cree_le: new Date().toISOString(),
     } });
     afficher();
-    message('Bouteille retirée de la cave.', 'Annuler', async () => {
+    message(b.magnum ? 'Magnum retiré de la cave.' : 'Bouteille retirée de la cave.', 'Annuler', async () => {
       await changer({ table: 'vin_sorties', op: 'suppr', id });
       afficher();
     });

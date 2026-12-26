@@ -34,6 +34,7 @@ create table if not exists public.vin_bouteilles (
   cree_le timestamptz not null default now(),
   check (boire_jusqua >= boire_de)
 );
+alter table public.vin_bouteilles add column if not exists magnum boolean not null default false;
 create index if not exists vin_bouteilles_cave on public.vin_bouteilles (cave_id);
 
 -- Photos réduites (JPEG en base64), à part pour ne pas les retélécharger à chaque synchro.
